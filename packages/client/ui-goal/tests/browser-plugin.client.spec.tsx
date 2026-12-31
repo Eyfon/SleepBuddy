@@ -126,6 +126,7 @@ async function bench(options: {
     }
   }
   const remote = new RemoteService(ctx)
+  ctx.provide('remote:commands', { execute: answer('commands/execute', undefined) })
   ctx.provide('remote:goals', {
     get get() { return activeGoals?.get },
     get edit() { return activeGoals?.edit },
@@ -137,6 +138,7 @@ async function bench(options: {
   ctx.slots.register({
     name: 'root', children: {
       'conversation.input.dock': { kind: 'list', scope: 'session' },
+      'conversation.input.left': { kind: 'list', scope: 'session' },
       'conversation.chat.node': { kind: 'keyed', scope: 'session' },
     },
   } as never, (() => null) as never)

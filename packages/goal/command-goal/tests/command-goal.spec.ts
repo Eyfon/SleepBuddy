@@ -95,7 +95,7 @@ function ref(goal: NonNullable<ReturnType<GoalService['get']>>): GoalRef {
 }
 
 describe('@deepseek-ai/dsh-command-goal registration', () => {
-  it('registers one global command with Loader-safe exports and disposes it', async () => {
+  it('registers and disposes both goal commands with Loader-safe exports', async () => {
     const test = await harness()
     expect(commandGoal.name).toBe('command-goal')
     expect(commandGoal.inject).toEqual(['commands', 'goals'])
@@ -110,9 +110,38 @@ describe('@deepseek-ai/dsh-command-goal registration', () => {
       input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
     })
     expect(test.ctx.commands.find(test.agent, 'goal')).toBeDefined()
+    expect(test.ctx.commands.find(test.agent, 'sleepbuddy')).toBeDefined()
 
     await test.plugin.dispose()
     expect(test.ctx.commands.find(test.agent, 'goal')).toBeUndefined()
+    expect(test.ctx.commands.find(test.agent, 'sleepbuddy')).toBeUndefined()
+  })
+})
+
+describe('SleepBuddy timed dispatch', () => {
+  it('creates a real timed goal with a clean multiline objective and never treats invalid durations as text', async () => {
+    const { ctx, agent } = await harness()
+    const send = (line: string) => ctx.commands.execute(agent, line, [], new AbortController().signal)
+    for (const line of ['/sleepbuddy', '/sleepbuddy 15', '/sleepbuddy 14 test', '/sleepbuddy invalid text']) {
+      expect((await send(line))?.result.kind).toBe('error')
+      expect(ctx.goals.get(agent)).toBeUndefined()
+    }
+    const task = '帮我做一个 AI 产品调研\n列出来源'
+    expect((await send('/sleepbuddy 15 ' + task))?.result.kind).toBe('success')
+    expect(ctx.goals.get(agent)).toMatchObject({
+      objective: task, phase: 'active', maxGoalRounds: 512, sleep: { minutes: 15, remainingMs: 900_000 },
+    })
+  })
+
+  it('does not dispatch an ordinary goal when connected to a host without the timed command', async () => {
+    const { ctx, agent, plugin, session } = await harness()
+    await plugin.dispose()
+    ctx.commands.register({
+      name: 'goal', description: 'Untimed goal', handler: () => { throw new Error('unexpected fallback') },
+    })
+    expect(await ctx.commands.execute(agent, '/sleepbuddy 15 test', [], new AbortController().signal)).toBeUndefined()
+    expect(ctx.goals.get(agent)).toBeUndefined()
+    expect(session.snapshotEvents()).toEqual([])
   })
 })
 

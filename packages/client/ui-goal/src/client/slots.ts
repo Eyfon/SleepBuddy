@@ -51,6 +51,8 @@ export interface GoalBarActions {
    * @param objective - replacement objective text.
    */
   onEdit: (objective: string) => Promise<GoalActionResult>
+  /** Change the timed goal's total allocation, preserving elapsed time. */
+  onResize?: (minutes: number) => Promise<GoalActionResult>
   /** Pause an active goal. */
   onPause: () => Promise<GoalActionResult>
   /** Resume a paused goal. */
@@ -59,5 +61,13 @@ export interface GoalBarActions {
   onClear: () => Promise<GoalActionResult>
 }
 
+/** Read already-visible assistant text for a receipt. Null means a later human request superseded it. */
+export interface SleepHistory {
+  /** Optional live checklist. Unavailable plugins expose an undefined snapshot. */
+  timeline?: HostObservable<unknown>
+  subscribe: (listener: () => void) => () => void
+  preview: (started: number, ended: number) => string | null
+}
+
 /** Injected business face of the GoalBar dock entry. */
-export type GoalBarInjected = GoalBarActions & GoalActivationInjected
+export type GoalBarInjected = GoalBarActions & GoalActivationInjected & { history?: SleepHistory }

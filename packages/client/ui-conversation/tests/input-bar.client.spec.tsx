@@ -183,6 +183,7 @@ function bench(over?: BenchOptions) {
     if (key === 'conversation.input.overlay') return over?.overlay ?? null
     if (key === 'conversation.input.left') return over?.leftItems ?? null
     if (key === 'conversation.input.right') return over?.rightItems ?? null
+    if (key === 'conversation.input.contextStats') return <div data-testid="context-stats">{JSON.stringify(owner)}</div>
     if (key === 'conversation.composer.dock') return over?.footer ?? null
     if (key === 'conversation.input.plan') return over?.planEntry ?? null
     if (key === 'conversation.input.permission') return over?.permissionEntry ?? null
@@ -2372,8 +2373,9 @@ it('lets a toolbar activity replace accessories without replacing the draft edit
   expect(view.getByRole('button', { name: 'model choice' })).toBeTruthy()
 })
 
-it('places context usage below the composer and hides it until the activity closes', () => {
+it('places the context ring before the model and unmounts its details while activity is open', () => {
   const { view } = bench({ draft: 'draft', contextPressure: { pressureTokens: 32_000, contextWindow: 128_000 },
+    modelEntry: <button>model choice</button>,
     activityEntry: owner => <>
       <button onClick={() => { owner.onActiveChange(true) }}>microphone</button>
       <button onClick={() => { owner.onActiveChange(false) }}>close activity</button>
@@ -2381,8 +2383,14 @@ it('places context usage below the composer and hides it until the activity clos
   })
   const meter = view.getByRole('button', { name: '上下文已用 25%' })
   const microphone = view.getByRole('button', { name: 'microphone' })
-  expect(microphone.compareDocumentPosition(meter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  const model = view.getByRole('button', { name: 'model choice' })
+  expect(meter.closest('[data-composer-card]')).toBe(model.closest('[data-composer-card]'))
+  expect(meter.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(meter.textContent).toBe('')
+  expect(view.queryByTestId('context-stats')).toBeNull()
   fireEvent.click(meter)
+  expect(view.getByTestId('context-stats').closest('[role="dialog"]')).toBeTruthy()
+  expect(view.getByTestId('context-stats').textContent).toBe(JSON.stringify({ inContextPanel: true }))
   expect(view.getByRole('dialog', { name: '上下文已用' })).toBeTruthy()
   fireEvent.click(microphone)
   expect(view.queryByRole('dialog', { name: '上下文已用' })).toBeNull()

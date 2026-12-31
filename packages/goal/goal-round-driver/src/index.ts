@@ -3,6 +3,7 @@
  * @module @deepseek-ai/dsh-goal-round-driver
  */
 
+import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { FiberState } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
@@ -12,6 +13,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, MessageId, MessageSource } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionEvent, UserMessage } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-subagent'
+import { deadline, sleepClock } from './sleep-clock.ts'
 import { renderGoalRoundPrompt } from './prompt.ts'
 
 export { renderGoalRoundPrompt } from './prompt.ts'
@@ -44,6 +46,10 @@ interface DriverState {
   requested: boolean
   run: Promise<void> | undefined
   stopping: boolean
+  clockTimer?: ReturnType<typeof setTimeout>
+  clockKey?: string
+  lastReply?: string
+  repeatedReplies?: number
 }
 
 /** Whether a source identifies an automatic, positive-numbered goal round. */
@@ -107,6 +113,55 @@ export function apply(ctx: Context): void {
     return goal !== undefined && goal.phase === 'active' && goal.activation === 'armed'
   }
 
+  /** Release the one timer associated with this live revision. */
+  function clearClock(state: DriverState): void {
+    clearTimeout(state.clockTimer)
+    delete state.clockTimer
+    delete state.clockKey
+    delete state.lastReply
+    delete state.repeatedReplies
+  }
+
+  /** Refuse new work after the cutoff. Only an already executing step gets a short grace period. */
+  function expired(state: DriverState, goal: GoalView): boolean {
+    const end = deadline(goal)
+    if (end === undefined || Date.now() < end) return false
+    ctx.goals.block(state.agent, goalRef(goal), {
+      code: 'sleep-deadline',
+      message: '大睡时间已到，已停止自动工作。可以增加总时长后继续，或结束任务。',
+    })
+    return true
+  }
+
+  function setClock(state: DriverState, goal: GoalView | undefined): void {
+    clearClock(state)
+    if (!drivable(goal)) return
+    const end = deadline(goal)
+    if (end === undefined) return
+    const check = (): void => {
+      try {
+        const live = currentGoal(state)
+        if (state.stopping || !drivable(live) || live.id !== goal.id || live.revision !== goal.revision) return
+        const running = state.attempt?.goalId === live.id && state.attempt.phase === 'admitted'
+          && state.agent.status === 'running'
+        const delay = end - Date.now()
+        if (delay > 0 || (running && delay > -300_000)) {
+          arm(delay > 0 ? delay : delay + 300_000)
+          return
+        }
+        if (expired(state, live) && running) state.agent.cancel({ kind: 'user' }, { keepInbox: true })
+      } catch (error: unknown) {
+        ctx.logger.warn('SleepBuddy clock failed: ' + renderThrown(error))
+        disarm(state)
+      }
+    }
+    function arm(delay: number): void {
+      state.clockTimer = setTimeout(check, Math.max(0, delay))
+      state.clockTimer.unref()
+    }
+    arm(end - Date.now())
+  }
+
   /** Whether this exact lifecycle is quiescent with no competing prompt. */
   function readyToDrive(state: DriverState): boolean {
     return ctx.fiber.state === FiberState.ACTIVE
@@ -123,6 +178,7 @@ export function apply(ctx: Context): void {
 
   /** Remove automatic authority while preserving the durable phase. */
   function disarm(state: DriverState): void {
+    clearClock(state)
     try {
       const goal = currentGoal(state)
       if (goal?.activation === 'armed') ctx.goals.disarm(state.agent)
@@ -179,6 +235,7 @@ export function apply(ctx: Context): void {
       await Promise.race([subagents.waitForTreeWork(agent), unloading.promise])
       if (!readyAfterCheckpoint(state)) return
     }
+    if (expired(state, goal)) return
     if (goal.roundsStarted >= goal.maxGoalRounds) {
       ctx.goals.block(agent, goalRef(goal), {
         code: 'round-limit',
@@ -186,9 +243,18 @@ export function apply(ctx: Context): void {
       })
       return
     }
+    if (goal.sleep && (state.repeatedReplies ?? 0) >= 3) {
+      ctx.goals.block(agent, goalRef(goal), {
+        code: 'sleep-repetition',
+        message: '连续三轮重复相同回复，已暂停以节省用量。请补充要求或调整目标后继续。',
+      })
+      return
+    }
 
     const round = goal.roundsStarted + 1
     const content = renderGoalRoundPrompt(goal, round)
+    const clock = sleepClock(goal, Date.now(), round)
+    if (clock) state.clockKey = clock.key
     const message = createUserMessage({
       content,
       source: { kind: 'goal', goalId: goal.id, revision: goal.revision, round },
@@ -264,7 +330,11 @@ export function apply(ctx: Context): void {
       disarm(state)
     })
 
-    ctx.on('agent/disposed', ({ agent }) => { states.delete(agent) })
+    ctx.on('agent/disposed', ({ agent }) => {
+      const state = states.get(agent)
+      if (state) clearClock(state)
+      states.delete(agent)
+    })
     ctx.on('agent/created', ({ agent }) => {
       const state = stateFor(agent)
       state.attempt = undefined
@@ -302,10 +372,13 @@ export function apply(ctx: Context): void {
     ctx.on('goal/changed', ({ agent, change }) => {
       const state = stateFor(agent)
       state.needsCheckpoint = true
+      const stopTimed = change.operation === 'clear' && state.clockTimer !== undefined
+        && state.attempt?.goalId === change.ref.id
+      setClock(state, change.goal)
       // A host-initiated pause stops goal execution: abort the live turn so the
       // model cannot keep acting or resume in the same turn. A model-initiated
       // pause (update_goal inside its own turn) finishes normally.
-      if (change.operation === 'pause' && agent.status === 'running'
+      if ((change.operation === 'pause' || stopTimed) && agent.status === 'running'
         && ctx.agents.currentInitiator() !== agent) {
         agent.cancel({ kind: 'user' }, { keepInbox: true })
       }
@@ -345,6 +418,21 @@ export function apply(ctx: Context): void {
             state.attempt.phase = 'admitted'
           }
           return
+        case 'assistant/message': {
+          if (state.clockTimer === undefined || state.attempt?.phase !== 'admitted') return
+          const content = event.data.message.content
+          if (content.some(part => part.type === 'tool-call')) {
+            delete state.lastReply
+            delete state.repeatedReplies
+            return
+          }
+          const text = content.filter(part => part.type === 'text').map(part => part.text).join('').trim()
+          if (!text) return
+          const digest = createHash('sha256').update(text).digest('hex')
+          state.repeatedReplies = state.lastReply === digest ? (state.repeatedReplies ?? 0) + 1 : 1
+          state.lastReply = digest
+          return
+        }
         case 'turn/end':
           if (event.data.reason.kind === 'max-tokens') {
             disarm(state)
@@ -381,13 +469,32 @@ export function apply(ctx: Context): void {
       && !attempt.stale && sameQueued(content, source, attempt)
       && goal !== undefined && goal.id === source.goalId && goal.revision === source.revision
       && goal.phase === 'active' && goal.activation === 'armed'
-      && source.round === goal.roundsStarted + 1
+      && source.round === goal.roundsStarted + 1 && !expired(state, goal)
     }
 
     ctx.on('agent/pre-step', async ({ agent, messages, signal }, next): Promise<PreStepDecision> => {
       const submitted = messages.find((message): message is UserMessage & { source: GoalMessageSource } =>
         isGoalRoundSource(message.source))
-      if (submitted === undefined) return next()
+      if (submitted === undefined) {
+        const liveState = states.get(agent)
+        if (liveState?.clockTimer === undefined || liveState.attempt?.phase !== 'admitted') return next()
+        const decision = await next()
+        if (decision.kind !== 'enter' || signal.aborted) return decision
+        const goal = currentGoal(liveState)
+        if (!drivable(goal) || goal.id !== liveState.attempt?.goalId || !goal.sleep) return decision
+        if (expired(liveState, goal)) {
+          // Fresh user instructions still belong to the user, even at the cutoff.
+          return decision.messages.length ? decision : { kind: 'reject' }
+        }
+        const clock = sleepClock(goal, Date.now())
+        if (!clock || liveState.clockKey === clock.key) return decision
+        liveState.clockKey = clock.key
+        const reminder = createUserMessage({
+          content: [{ type: 'text', text: clock.text }],
+          source: { kind: 'sleep-clock', form: 'notice', summary: 'SleepBuddy' },
+        })
+        return { ...decision, messages: [...decision.messages, reminder] }
+      }
       const { content, source } = submitted
       const state = stateFor(agent)
       let valid = false

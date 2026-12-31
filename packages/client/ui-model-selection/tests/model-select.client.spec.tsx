@@ -187,6 +187,21 @@ describe('ModelSelect catalog badges', () => {
   })
   const chinese: ComponentProps<typeof ModelSelect>['resolveText'] = text => typeof text === 'string' ? text : text.zh ?? text.en
 
+  it('omits DeepSeek date badges in the trigger and both menus', () => {
+    const data = badged()
+    const groups = data.groups.map(group => ({ ...group, models: group.models.map(model => ({ ...model, badge: { ...BADGE, text: '1214' } })) }))
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel} locked={false} available
+      directory={createSnapshotStore({ ...data, groups })}
+      load={vi.fn()} resolveText={chinese} select={vi.fn()} t={t} />)
+    const trigger = screen.getByRole('button', { name: '选择模型，当前 DeepSeek-V4.1-Flash' })
+    expect(trigger.textContent).toBe('DeepSeek-V4.1-Flash')
+    fireEvent.click(trigger)
+    const current = screen.getByRole('menuitem', { name: /^模型/ })
+    expect(current.textContent).not.toContain('1214')
+    fireEvent.click(current)
+    expect(screen.getAllByRole('menuitemradio').map(row => row.textContent)).toEqual(['DeepSeek-V4.1-Flash', 'DeepSeek-V4-Pro'])
+  })
+
   it('places the badge before the trigger name and after names in the menus', () => {
     render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel} locked={false} available directory={createSnapshotStore(badged())}
       load={vi.fn()} resolveText={chinese} select={vi.fn()} t={t} />)

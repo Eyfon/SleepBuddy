@@ -252,6 +252,13 @@ describe('official connector cards', () => {
     expect(f.manager.setBundleEnabled).not.toHaveBeenCalled()
   })
 
+  it('enables a bundled connector without running a profile install', async () => {
+    const f = await connectorCard([{ ...feishu, official: true, installed: false, availability: 'installation', removable: false }])
+    expect(await f.act('enable')).toEqual(decision('enabled'))
+    expect(f.manager.setBundleEnabled).toHaveBeenCalledExactlyOnceWith(FEISHU, true)
+    expect(f.manager.installBundle).not.toHaveBeenCalled()
+  })
+
   it('enables an installed connector that is off through its selection, and settles one that is on', async () => {
     const f = await connectorCard([feishu])
     expect(await f.act('enable')).toEqual(decision('enabled'))

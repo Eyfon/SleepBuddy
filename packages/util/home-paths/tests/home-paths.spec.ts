@@ -26,17 +26,17 @@ afterEach(() => {
 
 describe('dsh path helpers', () => {
   it('owns the shared default DSH home directory name', () => {
-    expect(DSH_HOME_DIR_NAME).toBe('.dsh')
-    expect(DEFAULT_DSH_HOME_DISPLAY).toBe('~/.dsh')
-    expect(defaultDshHome()).toBe(join(homedir(), '.dsh'))
+    expect(DSH_HOME_DIR_NAME).toBe('.sleepbuddy')
+    expect(DEFAULT_DSH_HOME_DISPLAY).toBe('~/.sleepbuddy')
+    expect(defaultDshHome()).toBe(join(homedir(), '.sleepbuddy'))
   })
 
   it('expands tilde paths without changing non-tilde paths', () => {
     expect(expandHomePath('~')).toBe(homedir())
-    expect(expandHomePath('~/.dsh')).toBe(join(homedir(), '.dsh'))
-    expect(expandHomePath('~\\.dsh')).toBe(join(homedir(), '.dsh'))
-    expect(expandHomePath('/tmp/.dsh')).toBe('/tmp/.dsh')
-    expect(expandHomePath('~other/.dsh')).toBe('~other/.dsh')
+    expect(expandHomePath('~/.sleepbuddy')).toBe(join(homedir(), '.sleepbuddy'))
+    expect(expandHomePath('~\\.sleepbuddy')).toBe(join(homedir(), '.sleepbuddy'))
+    expect(expandHomePath('/tmp/.sleepbuddy')).toBe('/tmp/.sleepbuddy')
+    expect(expandHomePath('~other/.sleepbuddy')).toBe('~other/.sleepbuddy')
   })
 
   it('resolves explicit path before DSH_HOME and the default', () => {
@@ -45,6 +45,7 @@ describe('dsh path helpers', () => {
     expect(resolveDshHome('/tmp/explicit-dsh', { DSH_HOME: '~/env-dsh' })).toBe(resolve('/tmp/explicit-dsh'))
     expect(resolveDshHome(undefined, { DSH_HOME: '~/env-dsh' })).toBe(envHome)
     expect(resolveDshHome(undefined, {})).toBe(defaultDshHome())
+    expect(resolveDshHome(undefined, {})).not.toBe(join(homedir(), '.dsh'))
   })
 
   it('treats an empty or whitespace-only DSH_HOME as unset', () => {
@@ -59,14 +60,14 @@ describe('dsh path helpers', () => {
   })
 
   it('labels a resolved home by whether it is the default root', () => {
-    expect(dshHomeDisplay(resolve(defaultDshHome()))).toBe('~/.dsh')
+    expect(dshHomeDisplay(resolve(defaultDshHome()))).toBe('~/.sleepbuddy')
     expect(dshHomeDisplay('/some/other/root')).toBe('$DSH_HOME')
   })
 
   it('owns the shared default agents home directory name', () => {
-    expect(AGENTS_HOME_DIR_NAME).toBe('.agents')
-    expect(DEFAULT_AGENTS_HOME_DISPLAY).toBe('~/.agents')
-    expect(defaultAgentsHome()).toBe(join(homedir(), '.agents'))
+    expect(AGENTS_HOME_DIR_NAME).toBe('.sleepbuddy/agents')
+    expect(DEFAULT_AGENTS_HOME_DISPLAY).toBe('~/.sleepbuddy/agents')
+    expect(defaultAgentsHome()).toBe(join(homedir(), '.sleepbuddy/agents'))
   })
 
   it('resolves an explicit agents home before DSH_AGENTS_HOME and the default', () => {
@@ -83,14 +84,14 @@ describe('dsh path helpers', () => {
   })
 
   it('labels a resolved agents home by whether it is the default root', () => {
-    expect(agentsHomeDisplay(resolve(defaultAgentsHome()))).toBe('~/.agents')
+    expect(agentsHomeDisplay(resolve(defaultAgentsHome()))).toBe('~/.sleepbuddy/agents')
     expect(agentsHomeDisplay('/some/other/root')).toBe('$DSH_AGENTS_HOME')
   })
 
   it.each([
-    [undefined, join(homedir(), '.dsh')],
-    ['', join(homedir(), '.dsh')],
-    ['   ', join(homedir(), '.dsh')],
+    [undefined, join(homedir(), '.sleepbuddy')],
+    ['', join(homedir(), '.sleepbuddy')],
+    ['   ', join(homedir(), '.sleepbuddy')],
     ['~/env-dsh', join(homedir(), 'env-dsh')],
     ['./relative-dsh', resolve('./relative-dsh')],
   ] as const)('resolves cache paths with DSH_HOME=%j', (home, expectedHome) => {
@@ -116,8 +117,8 @@ describe('dsh path helpers', () => {
   })
 
   it.each([
-    [undefined, join(homedir(), '.dsh')],
-    ['', join(homedir(), '.dsh')],
+    [undefined, join(homedir(), '.sleepbuddy')],
+    ['', join(homedir(), '.sleepbuddy')],
     ['~/env-dsh', join(homedir(), 'env-dsh')],
     ['./relative-dsh', resolve('./relative-dsh')],
   ] as const)('resolves category paths with DSH_HOME=%j', (home, expectedHome) => {

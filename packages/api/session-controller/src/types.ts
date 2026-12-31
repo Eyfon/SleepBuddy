@@ -194,6 +194,29 @@ export interface SkillListValue {
   readonly skills: readonly SkillEntry[]
 }
 
+/** Completed work with a bounded local estimate. No prompt or reply leaves the Host. */
+export interface WorkDelivery {
+  readonly seq: number
+  readonly time: number
+  readonly estimatedMinutes: number
+  readonly category: 'code' | 'research' | 'writing' | 'data' | 'other'
+}
+
+/** Activity in a visible main conversation, without its transcript. */
+export interface WorkSession {
+  readonly id: string
+  readonly messages: readonly number[]
+  readonly starts: readonly number[]
+  readonly intervals: readonly { readonly start: number; readonly end: number }[]
+  readonly tasks: readonly WorkDelivery[]
+}
+
+/** Recent work in permitted conversations. Unreadable histories are counted separately. */
+export interface WorkReportValue {
+  readonly sessions: readonly WorkSession[]
+  readonly skipped: number
+}
+
 /** Session list request. */
 export interface SessionListRequest {
   readonly cursor?: string

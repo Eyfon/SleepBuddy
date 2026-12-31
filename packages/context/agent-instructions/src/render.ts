@@ -160,6 +160,9 @@ export function displayPathFunctions(path: string): nodePath.PlatformPath {
  * @returns `user-global`, `agents-global`, `.`, or the containing project-relative or absolute directory.
  */
 export function scopeForDisplayPath(displayPath: string): string {
+  // Recorded prompt paths can predate SleepBuddy. Classify their scope without reading the old profiles.
+  if (displayPath === `~/.dsh/${USER_GLOBAL_FILE}`) return USER_GLOBAL_DIRECTORY
+  if (displayPath === `~/.agents/${USER_GLOBAL_FILE}`) return AGENTS_GLOBAL_DIRECTORY
   if (displayPath === `${DEFAULT_DSH_HOME_DISPLAY}/${USER_GLOBAL_FILE}`
     || displayPath === `$${DSH_HOME_ENV}/${USER_GLOBAL_FILE}`) return USER_GLOBAL_DIRECTORY
   if (displayPath === `${DEFAULT_AGENTS_HOME_DISPLAY}/${USER_GLOBAL_FILE}`

@@ -34,6 +34,13 @@ import { ContextMeter } from './ContextMeter.tsx'
 import { observeControlRow } from './control-row-layout.ts'
 import css from './InputBar.module.css'
 
+const starters = [
+  ['hero.code', 'hero.codeDraft', 'M7 5 2 10l5 5m6-10 5 5-5 5M11.5 3 8.5 17'],
+  ['hero.write', 'hero.writeDraft', 'M12 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5M8 12l.8-3.2L15 2.6a1.7 1.7 0 0 1 2.4 2.4l-6.2 6.2Z'],
+  ['hero.analyze', 'hero.analyzeDraft', 'M3 3v14h14M7 13V9m4 4V4m4 9V7'],
+  ['hero.plan', 'hero.planDraft', 'M6 4H4a1 1 0 0 0-1 1v12h14V5a1 1 0 0 0-1-1h-2M7 2h6v4H7ZM7 11l2 2 4-4'],
+] as const
+
 export type InputBarProps = ComposerBarProps<keyof typeof inputBarChildren>
 
 export const InputBar = memo(function InputBar({
@@ -108,6 +115,7 @@ export const InputBar = memo(function InputBar({
     toastSeq.current += 1
     setToast({ seq: toastSeq.current, text })
   }, [])
+  const renderContextStats = useCallback(() => renderSlot('conversation.input.contextStats', { inContextPanel: true }), [renderSlot])
   const dismissToast = useCallback(() => { setToast(null) }, [])
   // The deployment's image-intake limits (absent while no attachment service
   // is composed — the pre-check below then defers entirely to the host).
@@ -547,7 +555,11 @@ export const InputBar = memo(function InputBar({
                 ? null
                 : renderSlot('conversation.input.right', {})}
               {sessionId !== undefined && (
-                <div className={css.model}>{renderSlot('conversation.input.model', { locked: modelSeatLocked })}</div>
+                <div className={css.model}>
+                  {!activity && <ContextMeter useProjection={useProjection} t={t} Portal={Portal}
+                    renderStats={renderContextStats} />}
+                  {renderSlot('conversation.input.model', { locked: modelSeatLocked })}
+                </div>
               )}
             </div>
             {input === undefined || sessionId === undefined ? null : <div className={activity ? css.activityExpanded : css.activity}>
@@ -603,11 +615,31 @@ export const InputBar = memo(function InputBar({
           </div>
         </div>
       </div>
+      {variant === 'hero' && editable && !promptDenied && inputActions !== undefined && (
+        <div className={css.starters} data-filled={!empty || undefined}>
+          {starters.map(([label, prompt, path]) => (
+            <button
+              key={label}
+              type="button"
+              disabled={!empty}
+              onClick={() => {
+                if (!empty || editor === null) return
+                inputActions.setDraft(t(prompt))
+                focusDraftEditor(editor, revealSelection)
+              }}
+            >
+              <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={path} />
+              </svg>
+              {t(label)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className={css.dock} data-composer-dock>
         {variant === 'composer' && input !== undefined && sessionId !== undefined
           ? renderSlot('conversation.composer.dock', {})
           : null}
-        {activity ? null : <ContextMeter useProjection={useProjection} t={t} Portal={Portal} />}
       </div>
     </div>
   )

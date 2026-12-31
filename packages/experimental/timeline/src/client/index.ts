@@ -16,7 +16,7 @@ import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client
 import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import { Panel } from './Panel.tsx'
 import type { PanelInjected } from './Panel.tsx'
-import { TaskDock } from './TaskDock.tsx'
+import { TaskDock, TaskSummaryAction } from './TaskDock.tsx'
 import type { TaskDockInjected } from './TaskDock.tsx'
 import { createSettingsStore, createViewStore } from './store.ts'
 import { Settings } from './Settings.tsx'
@@ -251,24 +251,22 @@ export function apply(ctx: Context): void {
       Panel,
     ),
   )
-  ctx.slots.inject('conversation.input.dock', () =>
-    ctx.slots.register(
-      {
-        name: 'conversation.input.dock',
-        id: 'timeline',
-        order: 20,
-        locale: 'timeline',
-        store: viewStore,
-        inject: (sessionId): TaskDockInjected => ({
-          hooks: { settings },
-          removeTree: tree => requests.removeTree(sessionId, tree, true),
-          toggleSidebar: (showingTree) => {
-            if (showingTree && isSidebarOpen(sessionId)) sidebar.toggleExpanded()
-            else sidebar.openTabIn(sessionId, 'timeline')
-          },
-        }),
+  const taskEntry = {
+    id: 'timeline',
+    order: 20,
+    locale: 'timeline',
+    store: viewStore,
+    inject: (sessionId: SessionId): TaskDockInjected => ({
+      hooks: { settings },
+      removeTree: tree => requests.removeTree(sessionId, tree, true),
+      toggleSidebar: (showingTree) => {
+        if (showingTree && isSidebarOpen(sessionId)) sidebar.toggleExpanded()
+        else sidebar.openTabIn(sessionId, 'timeline')
       },
-      TaskDock,
-    ),
-  )
+    }),
+  } as const
+  ctx.slots.inject('conversation.input.dock', () =>
+    ctx.slots.register({ ...taskEntry, name: 'conversation.input.dock' }, TaskDock))
+  ctx.slots.inject('conversation.input.summaryActions', () =>
+    ctx.slots.register({ ...taskEntry, name: 'conversation.input.summaryActions' }, TaskSummaryAction))
 }

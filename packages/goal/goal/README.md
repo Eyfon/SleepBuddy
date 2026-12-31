@@ -43,7 +43,9 @@ Load the package with a composition entry; the only deployment choice is the def
 
 | Field | Default | Meaning |
 |---|---|---|
-| `defaultMaxGoalRounds` | `256` | Round cap applied when a create request omits its own |
+| `defaultMaxGoalRounds` | `256` | Default cap for ordinary goals |
+
+Every SleepBuddy duration from 15 to 1,440 whole minutes has the same ceiling of 512 automatic rounds per task. A lower explicit limit is respected. Resizing preserves elapsed time and rounds already used. It cannot unlock another round once the ceiling is reached. The final three rounds prioritize verification and handoff. Either limit stops new rounds. Older tasks with a lower automatic limit adopt the new ceiling when a duration is selected again.
 
 `defaultMaxGoalRounds` must be a positive safe integer; a create request that names its own cap overrides it. The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-goal) is the exhaustive source for every accepted field.
 

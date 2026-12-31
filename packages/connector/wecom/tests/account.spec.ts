@@ -8,6 +8,18 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectorOperationId } from '@deepseek-ai/dsh-client-ui-connector-account/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// Exercise the download fallback even after a Windows release build staged its guides.
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...fs,
+    existsSync(path: Parameters<typeof fs.existsSync>[0]) {
+      const isOfflineDirectory = /[/\\]offline[/\\]win32-x64[/\\]?$/u.test(String(path))
+      return !isOfflineDirectory && fs.existsSync(path)
+    },
+  }
+})
+
 import { executableFileName } from '../src/directory.ts'
 import * as Wecom from '../src/index.ts'
 import { WECOM_SKILLS } from '../src/skills.ts'

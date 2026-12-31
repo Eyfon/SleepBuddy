@@ -24,12 +24,12 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/settings-chrome', import.meta.url))
 const DIALOG_EXPECTED = join(SNAPSHOT_DIR, 'dialog.expected.md')
-// The English fallback surface: a browser naming no shipped language.
+// English is an explicit preference in the SleepBuddy profile.
 const DIALOG_EN_EXPECTED = join(SNAPSHOT_DIR, 'dialog-en.expected.md')
 const MODE = webSnapshotMode()
 const SCREENSHOTS = 'screenshots/collapse-timing-settings'
 const SCREENSHOT_DIR = fileURLToPath(new URL(`../../../.artifacts/${SCREENSHOTS}`, import.meta.url))
-const { version } = JSON.parse(await readFile(new URL('../../../package.json', import.meta.url), 'utf8')) as { version: string }
+const { sleepBuddyVersion: version } = JSON.parse(await readFile(new URL('../../../package.json', import.meta.url), 'utf8')) as { sleepBuddyVersion: string }
 const versionCapture = { replacements: [[version, '{{version}}']] as const }
 
 async function saveSettingsFailureShot(page: Page, name: string): Promise<void> {
@@ -99,7 +99,9 @@ describe('web e2e: settings modal and General preferences', () => {
     await expect.poll(() => dialog.getByText('语言', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
     await expect.poll(() => dialog.getByText('外观', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
     await dialog.getByText('工作步骤展示', { exact: true }).locator('../..')
-      .getByRole('button', { name: '详细', exact: true }).waitFor({ timeout: 10_000 })
+      .getByRole('button', { name: '简洁', exact: true }).waitFor({ timeout: 10_000 })
+    expect(await dialog.getByRole('button', { name: '远程连接', exact: true }).count()).toBe(0)
+    expect(await dialog.getByRole('region', { name: '数据管理', exact: true }).count()).toBe(0)
     expect(await readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'))
       .not.toContain('transcriptView:')
     const openDocument = dialog.getByRole('button', { name: '打开配置文件' })
@@ -187,8 +189,8 @@ describe('web e2e: settings modal and General preferences', () => {
     await last.waitFor()
     expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(false)
 
-    // A short viewport overflows the shipped sections without synthetic registrations.
-    await overflowPage.setViewportSize({ width: 1280, height: 240 })
+    // Three visible sections overflow this short rail without adding synthetic registrations.
+    await overflowPage.setViewportSize({ width: 1280, height: 190 })
     expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
     const titleBefore = await title.boundingBox()
     const contentBefore = await options.innerText()
@@ -216,7 +218,7 @@ describe('web e2e: settings modal and General preferences', () => {
   })
 
   it('fills a phone viewport and turns the rail into the horizontal section strip', async () => {
-    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: ZH_BROWSER_LOCALE })
+    const phone = await browser.newPage({ viewport: { width: 340, height: 844 }, locale: ZH_BROWSER_LOCALE })
     onTestFinished(() => phone.close())
     onTestFailed(() => saveSettingsFailureShot(phone, 'web-e2e-settings-phone'))
     const console = watchConsole(phone)
@@ -227,7 +229,7 @@ describe('web e2e: settings modal and General preferences', () => {
     await dialog.getByRole('button', { name: '通用设置', exact: true }).waitFor({ timeout: 10_000 })
 
     // The panel is the viewport: no centered card, no side margins, no rail.
-    await expect.poll(() => dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
+    await expect.poll(() => dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 340, height: 844 })
 
     // The rail reads left to right on one line instead of stacking.
     const navigation = dialog.getByRole('navigation')
@@ -250,8 +252,8 @@ describe('web e2e: settings modal and General preferences', () => {
     expect(optionsBox).not.toBeNull()
     expect(await list.evaluate(el => el.scrollWidth)).toBeGreaterThan(await list.evaluate(el => el.clientWidth))
     expect(optionsBox!.y).toBeGreaterThanOrEqual(strip!.y + strip!.height - 1)
-    expect(Math.round(optionsBox!.width)).toBe(390)
-    expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    expect(Math.round(optionsBox!.width)).toBe(340)
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(340)
 
     // Tapping a cell swaps the page, and a General row keeps its label and
     // control on one line rather than stacking.
@@ -281,7 +283,7 @@ describe('web e2e: settings modal and General preferences', () => {
     const lastBox = await last.boundingBox()
     // Scroll offsets can round while glyph widths remain fractional.
     expect(Math.round(lastBox!.x)).toBeGreaterThanOrEqual(0)
-    expect(Math.round(lastBox!.x + lastBox!.width)).toBeLessThanOrEqual(390)
+    expect(Math.round(lastBox!.x + lastBox!.width)).toBeLessThanOrEqual(340)
     await last.click()
     await expect.poll(() => last.getAttribute('aria-current')).toBe('true')
     await phone.keyboard.press('Escape')
@@ -296,7 +298,7 @@ describe('web e2e: settings modal and General preferences', () => {
     expect(closeBox!.width).toBe(28)
     expect(closeBox!.x).toBeGreaterThanOrEqual(0)
     expect(closeBox!.y).toBeGreaterThanOrEqual(0)
-    expect(closeBox!.x + closeBox!.width).toBeLessThanOrEqual(390)
+    expect(closeBox!.x + closeBox!.width).toBeLessThanOrEqual(340)
     expect(closeBox!.y + closeBox!.height).toBeLessThanOrEqual(844)
     await close.click()
     await dialog.waitFor({ state: 'hidden' })
@@ -339,6 +341,7 @@ describe('web e2e: settings modal and General preferences', () => {
       ['permission/preset', { preset: 'read-only' }],
       ['sandbox/mode', { mode: 'read-only' }],
       ['approval/policy', { policy: 'ask' }],
+      ['team/mode', { enabled: true }],
     ])
 
     await dialog.getByRole('button', { name: '仅可查看' }).click()
@@ -356,6 +359,7 @@ describe('web e2e: settings modal and General preferences', () => {
       ['permission/preset', { preset: 'danger-full-access' }],
       ['sandbox/mode', { mode: 'danger-full-access' }],
       ['approval/policy', { policy: 'never' }],
+      ['team/mode', { enabled: true }],
     ])
     await page.keyboard.press('Escape')
     expect(tripwire.pageErrors).toEqual([])
@@ -728,7 +732,7 @@ describe('web e2e: settings modal and General preferences', () => {
   }, 90_000)
 
   it.each([
-    ['compact', '简洁'], ['standard', '标准'], ['verbose', '完全展开'],
+    ['detailed', '详细'], ['standard', '标准'], ['verbose', '完全展开'],
   ] as const)('persists the %s work-details mode across reload', async (mode, label) => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-settings-transcript-view'))
     await openSettings(page, 'zh')
@@ -736,7 +740,7 @@ describe('web e2e: settings modal and General preferences', () => {
     await dialog.waitFor({ timeout: 10_000 })
     await dialog.getByText('工作步骤展示', { exact: true }).waitFor({ timeout: 10_000 })
     const details = dialog.getByText('工作步骤展示', { exact: true }).locator('../..')
-    await details.getByRole('button', { name: '详细', exact: true }).click()
+    await details.getByRole('button', { name: '简洁', exact: true }).click()
     await page.getByRole('menuitem', { name: label, exact: true }).click()
     await details.getByRole('button', { name: label, exact: true }).waitFor({ timeout: 10_000 })
     await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
@@ -753,10 +757,10 @@ describe('web e2e: settings modal and General preferences', () => {
     await restoredDetails.getByRole('button', { name: label, exact: true }).waitFor({ timeout: 10_000 })
 
     await restoredDetails.getByRole('button', { name: label, exact: true }).click()
-    await page.getByRole('menuitem', { name: '详细', exact: true }).click()
-    await restoredDetails.getByRole('button', { name: '详细', exact: true }).waitFor({ timeout: 10_000 })
+    await page.getByRole('menuitem', { name: '简洁', exact: true }).click()
+    await restoredDetails.getByRole('button', { name: '简洁', exact: true }).waitFor({ timeout: 10_000 })
     await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
-      .toContain('transcriptView: detailed')
+      .not.toContain('transcriptView:')
     await page.keyboard.press('Escape')
     expect(tripwire.pageErrors).toEqual([])
   }, 90_000)
@@ -766,12 +770,12 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(page, 'zh')
     const dialog = page.getByRole('dialog', { name: '设置' })
     await dialog.waitFor({ timeout: 10_000 })
-    await dialog.getByRole('button', { name: '排队发送' }).click()
-    await page.getByRole('menuitem', { name: '插话发送' }).click()
-    await dialog.getByRole('button', { name: '插话发送' }).waitFor({ timeout: 10_000 })
+    await dialog.getByRole('button', { name: '插话发送' }).click()
+    await page.getByRole('menuitem', { name: '排队发送' }).click()
+    await dialog.getByRole('button', { name: '排队发送' }).waitFor({ timeout: 10_000 })
     expect(await page.evaluate(() => localStorage.getItem('dsh.conversation.busyEnter'))).toBeNull()
     await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
-      .toContain('busyEnter: steer')
+      .toContain('busyEnter: queue')
     await page.keyboard.press('Escape')
 
     const warningStart = tripwire.warnings.length
@@ -780,7 +784,7 @@ describe('web e2e: settings modal and General preferences', () => {
     acknowledgeReloadConnectionLoss(tripwire, warningStart)
     await openSettings(page, 'zh')
     const reloaded = page.getByRole('dialog', { name: '设置' })
-    await reloaded.getByRole('button', { name: '插话发送' }).waitFor({ timeout: 10_000 })
+    await reloaded.getByRole('button', { name: '排队发送' }).waitFor({ timeout: 10_000 })
 
     const second = await launchWebScaffold({ developerTools: false, harnessHome: scaffold.harnessHome })
     const secondPage = await browser.newPage({ viewport: { width: 1680, height: 1000 }, locale: ZH_BROWSER_LOCALE })
@@ -791,7 +795,7 @@ describe('web e2e: settings modal and General preferences', () => {
       await secondPage.waitForSelector('[class*="frame"]', { timeout: 30_000 })
       await openSettings(secondPage, 'zh')
       await secondPage.getByRole('dialog', { name: '设置' })
-        .getByRole('button', { name: '插话发送' }).waitFor({ timeout: 10_000 })
+        .getByRole('button', { name: '排队发送' }).waitFor({ timeout: 10_000 })
       expect(await secondPage.evaluate(() => localStorage.getItem('dsh.conversation.busyEnter'))).toBeNull()
       expect(secondTripwire.pageErrors).toEqual([])
       expect(secondTripwire.warnings).toEqual([])
@@ -800,12 +804,12 @@ describe('web e2e: settings modal and General preferences', () => {
       await second.close()
     }
 
-    await reloaded.getByRole('button', { name: '插话发送' }).click()
-    await page.getByRole('menuitem', { name: '排队发送' }).click()
-    await reloaded.getByRole('button', { name: '排队发送' }).waitFor({ timeout: 10_000 })
+    await reloaded.getByRole('button', { name: '排队发送' }).click()
+    await page.getByRole('menuitem', { name: '插话发送' }).click()
+    await reloaded.getByRole('button', { name: '插话发送' }).waitFor({ timeout: 10_000 })
     expect(await page.evaluate(() => localStorage.getItem('dsh.conversation.busyEnter'))).toBeNull()
     await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
-      .toContain('busyEnter: queue')
+      .not.toContain('busyEnter:')
     await page.keyboard.press('Escape')
     expect(tripwire.pageErrors).toEqual([])
   }, 90_000)
@@ -873,16 +877,12 @@ describe('web e2e: settings modal and General preferences', () => {
     await page.getByRole('dialog', { name: '设置' }).waitFor({ timeout: 10_000 })
     expect(await page.evaluate(() => localStorage.getItem('dsh.locale'))).toBeNull()
     await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
-      .toContain('preference: zh')
+      .not.toContain('preference: en')
     await page.keyboard.press('Escape')
     expect(tripwire.pageErrors).toEqual([])
   }, 90_000)
 
-  it('opens an English browser in English without any stored preference', async () => {
-    // A fresh Host home has no locale preference, so its surface follows the
-    // browser. English is also FALLBACK_LOCALE, so this scenario alone cannot
-    // distinguish detection from the default — the zh scenarios above supply
-    // the discriminating half (a Chinese browser must NOT land on the default).
+  it('starts in Chinese on an English browser without a user preference', async () => {
     const fresh = await launchWebScaffold({ developerTools: false })
     const enPage = await browser.newPage({ viewport: { width: 1680, height: 1000 }, locale: 'en-US' })
     const enTripwire = watchConsole(enPage)
@@ -891,11 +891,12 @@ describe('web e2e: settings modal and General preferences', () => {
       await enPage.goto(fresh.authenticatedUrl, { waitUntil: 'load' })
       await enPage.waitForSelector('[class*="frame"]', { timeout: 30_000 })
       expect(await enPage.evaluate(() => localStorage.getItem('dsh.locale'))).toBeNull()
-      await openSettings(enPage, 'en')
-      const dialog = enPage.getByRole('dialog', { name: 'Settings' })
+      await openSettings(enPage, 'zh')
+      const dialog = enPage.getByRole('dialog', { name: '设置' })
       await dialog.waitFor({ timeout: 10_000 })
-      await dialog.getByRole('button', { name: 'English' }).waitFor({ timeout: 10_000 })
-      expect(await dialog.getByRole('button', { name: 'Plugins', exact: true }).count()).toBe(0)
+      await dialog.getByRole('button', { name: '中文' }).waitFor({ timeout: 10_000 })
+      expect(await enPage.evaluate(() => document.documentElement.lang)).toBe('zh-CN')
+      expect(await dialog.getByRole('button', { name: '插件', exact: true }).count()).toBe(0)
       // This page has no closing inventory spec to sweep its console, so the
       // scenario clears both tripwire channels itself.
       expect(enTripwire.pageErrors).toEqual([])
@@ -906,15 +907,13 @@ describe('web e2e: settings modal and General preferences', () => {
     }
   }, 90_000)
 
-  it('opens a browser asking for no shipped language in English', async () => {
-    // The product default for "no usable signal": a French browser ships
-    // names no shipped language, so resolution falls to FALLBACK_LOCALE (en) rather
-    // than to Chinese.
+  it('uses the selected English locale on a browser with an unsupported language', async () => {
     const fresh = await launchWebScaffold({ developerTools: false })
     const unsupportedPage = await browser.newPage({ viewport: { width: 1680, height: 1000 }, locale: 'it-IT' })
     const unsupportedTripwire = watchConsole(unsupportedPage)
     onTestFailed(() => saveSettingsFailureShot(unsupportedPage, 'settings-unshipped-language'))
     try {
+      await fresh.ctx.settings.update('locale', { preference: 'en' })
       await unsupportedPage.goto(fresh.authenticatedUrl, { waitUntil: 'load' })
       await unsupportedPage.waitForSelector('[class*="frame"]', { timeout: 30_000 })
       expect(await unsupportedPage.evaluate(() => localStorage.getItem('dsh.locale'))).toBeNull()
@@ -928,9 +927,8 @@ describe('web e2e: settings modal and General preferences', () => {
       // — the zh scenario above is the discriminating half. Asserted here too
       // so a future change that resolves en but writes the wrong tag is caught.
       expect(await unsupportedPage.evaluate(() => document.documentElement.lang)).toBe('en')
-      // Golden of the English fallback dialog — the visible output this change
-      // produces. The zh golden above covers the detected-locale surface, so
-      // the pair pins both directions of the resolution.
+      expect(await dialog.getByRole('button', { name: 'Remote connection', exact: true }).count()).toBe(0)
+      expect(await dialog.getByRole('region', { name: 'Data management', exact: true }).count()).toBe(0)
       await dialog.getByText(`Current version: ${version}`, { exact: true }).waitFor()
       const snapshot = await captureStableAria(unsupportedPage, '[role="dialog"]', fresh.workspaceCwd, versionCapture)
       await compareOrRefreshGolden(DIALOG_EN_EXPECTED, snapshot, MODE)
@@ -952,11 +950,12 @@ describe('web e2e: settings modal and General preferences', () => {
     onTestFinished(() => withoutBrowser.close())
     onTestFailed(() => saveSettingsFailureShot(withoutBrowser, 'settings-no-browser'))
     const browserConsole = watchConsole(withoutBrowser)
+    await fresh.ctx.settings.update('locale', { preference: 'en' })
     await withoutBrowser.goto(fresh.authenticatedUrl, { waitUntil: 'load' })
     await openSettings(withoutBrowser, 'en')
     const dialog = withoutBrowser.getByRole('dialog', { name: 'Settings' })
     await dialog.getByText('Work details', { exact: true }).locator('../..')
-      .getByRole('button', { name: 'Detailed', exact: true }).waitFor()
+      .getByRole('button', { name: 'Compact', exact: true }).waitFor()
     expect(await dialog.getByText('Open chat links in', { exact: true }).count()).toBe(0)
     const snapshot = await captureStableAria(withoutBrowser, '[role="dialog"]', fresh.workspaceCwd, versionCapture)
     await compareOrRefreshGolden(join(SNAPSHOT_DIR, 'dialog-no-browser.expected.md'), snapshot, MODE)
@@ -1012,6 +1011,7 @@ describe('web e2e: Host-backed collapse timing preference', () => {
       viewport: { width: 1680, height: 1000 }, locale: copy.browserLocale,
       colorScheme: copy.theme, timezoneId: 'Asia/Shanghai',
     }
+    await scaffold.ctx.settings.update('locale', { preference: copy.locale })
     await scaffold.ctx.settings.update('ui-chat', { collapseTiming: 'completion' })
     const context = await browser.newContext(contextOptions)
     onTestFinished(() => context.close())

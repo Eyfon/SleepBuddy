@@ -25,7 +25,7 @@ import {
   getDshRuntimeVersion, ResolutionRestartRequired,
   assertBundlePlatform, UnsupportedBundlePlatformError,
 } from '@deepseek-ai/dsh-app-boot'
-import { OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG, PROTECTED_PLUGINS } from '@deepseek-ai/dsh-official-bundles'
+import { CONNECTOR_BUNDLES, OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG, PROTECTED_PLUGINS } from '@deepseek-ai/dsh-official-bundles'
 import type {} from '@deepseek-ai/dsh-hmr'
 import type { ProfileContext, ProfileManifest, RuntimeResolution } from '@deepseek-ai/dsh-app-boot'
 import type { PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
@@ -578,7 +578,7 @@ export class PluginManager extends TypertRemoteService {
       const enabled = selected.includes(name)
       const shipped = Object.hasOwn(installation.dependencies ?? {}, name)
       const offered = catalog.get(name)
-      const official = optional || offered !== undefined
+      const official = optional || offered !== undefined || (shipped && CONNECTOR_BUNDLES.some(entry => entry === name))
       let target: Pick<BundleInfo, 'installTarget'> = {}
       let targetError: ManagementError | undefined
       if (offered !== undefined) {
@@ -636,10 +636,14 @@ export class PluginManager extends TypertRemoteService {
         catch (error) { platformError = managementError(error) }
         if (platformError?.code === 'unsupported-platform') listing = { listedByDefault: false }
         const error = platformError ?? targetError
-        bundles.push({ name, official, availability, ...listing, ...target, ...(version === undefined ? {} : { version }),
+        // An application-provided agent needs only a toggle. Never offer a second profile download.
+        const bundledAgent = shipped && offered !== undefined
+        bundles.push({ name, official, availability, ...listing, ...(bundledAgent ? {} : target),
+          ...(version === undefined ? {} : { version }),
           ...(info.description === undefined || info.description === '' ? {} : { description: info.description }),
           ...meta === undefined ? {} : { meta },
-          ...sourceOf(info.name), enabled, installed, optional, removable: removable && readOnlyReason === undefined,
+          ...sourceOf(info.name), enabled, installed, optional: optional || bundledAgent,
+          removable: removable && readOnlyReason === undefined,
           ...(readOnlyReason === undefined ? {} : { readOnlyReason }),
           ...this.declaredRows(name, info),
           ...error === undefined ? {} : { error } })

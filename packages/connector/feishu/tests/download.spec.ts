@@ -13,7 +13,15 @@ import type { FeishuAppId, FeishuState } from '../src/types.ts'
 import { createHost, type CliReply, type FeishuHost, type FeishuPage, type ScriptedProcess } from './harness.ts'
 
 const fs = vi.hoisted(() => ({ accessSync: vi.fn() }))
-vi.mock('node:fs', async importOriginal => ({ ...await importOriginal<typeof import('node:fs')>(), accessSync: fs.accessSync }))
+// Exercise the standalone package's download fallback even after a Windows distribution build.
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...actual,
+    accessSync: fs.accessSync,
+    existsSync: (path: import('node:fs').PathLike) => !/[\\/]offline[\\/]win32-x64[\\/]?$/u.test(String(path)) && actual.existsSync(path),
+  }
+})
 
 const PACKAGE = dirname(fileURLToPath(import.meta.resolve('@larksuite/cli/package.json')))
 const EXECUTABLE = join(PACKAGE, 'bin', executableFileName(process.platform))

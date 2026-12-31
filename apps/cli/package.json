@@ -23,7 +23,29 @@
     "src"
   ],
   "license": "MIT",
+  "sleepBuddy": {
+    "preinstalled": [
+      "@deepseek-ai/dsh-subagent-claude-code",
+      "@deepseek-ai/dsh-subagent-codex",
+      "@deepseek-ai/dsh-feishu",
+      "@deepseek-ai/dsh-wecom",
+      "@deepseek-ai/dsh-dingtalk",
+      "@deepseek-ai/dsh-tencent-meeting",
+      "@deepseek-ai/dsh-notion",
+      "@deepseek-ai/dsh-tencent-docs",
+      "@deepseek-ai/dsh-linear"
+    ]
+  },
   "dependencies": {
+    "@deepseek-ai/dsh-feishu": "workspace:*",
+    "@deepseek-ai/dsh-wecom": "workspace:*",
+    "@deepseek-ai/dsh-dingtalk": "workspace:*",
+    "@deepseek-ai/dsh-tencent-meeting": "workspace:*",
+    "@deepseek-ai/dsh-notion": "workspace:*",
+    "@deepseek-ai/dsh-tencent-docs": "workspace:*",
+    "@deepseek-ai/dsh-linear": "workspace:*",
+    "@deepseek-ai/dsh-subagent-claude-code": "workspace:*",
+    "@deepseek-ai/dsh-subagent-codex": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/dsh-hmr": "workspace:*",
     "@deepseek-ai/cordis-plugin-include": "workspace:~",

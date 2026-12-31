@@ -26,7 +26,8 @@ export function parseFileLink(value: string): { path: string; line?: number } | 
   if (destination.includes('?')) return undefined
   let path: string
   try {
-    path = decodeURIComponent(destination)
+    // Markdown writers often use a URL-style slash before a Windows drive letter.
+    path = decodeURIComponent(destination).replace(/^\/{1,2}(?=[a-z]:[\\/])/iu, '')
   } catch (_error) {
     // Malformed percent escapes cannot identify a file unambiguously.
     return undefined

@@ -56,6 +56,8 @@ type Translate = ChatViewSlotProps['t']
 /** Hooks and locale shared by composer statistics. */
 export interface StatPillProps extends InjectFace<PerformanceUsageInjected> {
   useProjection: UseProjection
+  /** In the context popover, show values directly instead of opening a second dialog. */
+  inContextPanel?: boolean
   /** The owning dock's locale seat. */
   t: Translate
 }
@@ -73,6 +75,12 @@ interface PillContent {
 
 function exactCount(value: number, t: Translate): string {
   return t('message.turnUsage.count', { count: formatExactTokens(value, t) })
+}
+
+function Metric({ stat, icon, title, value }: { stat: StatId; icon: ReactNode; title: string; value: string }) {
+  return <dl className={css.metric} data-composer-stat={stat}>
+    <dt>{icon}{title}</dt><dd>{value}</dd>
+  </dl>
 }
 
 /** One or two reading segments, visually joined by a separator glyph. */
@@ -114,16 +122,26 @@ function PlainPill({ stat, icon, label, text }: PillContent) {
   )
 }
 
+interface DetailsProps extends PillContent {
+  title: string
+  titleValue: string
+  children: ReactNode
+}
+
+function ReadingDetails({ inContextPanel, ...props }: DetailsProps & { inContextPanel: boolean | undefined }) {
+  if (!inContextPanel) return <DialogPill {...props} />
+  return <div className={css.section}>
+    <Metric stat={props.stat} icon={props.icon} title={props.title} value={props.titleValue} />
+    {props.children}
+  </div>
+}
+
 /**
  * A pill button opening its own portaled dialog. Each pill owns its open
  * state; useStatDialog closes it on Escape or an outside pointerdown or click,
  * so at most one dialog is open across the dock.
  */
-function DialogPill({ stat, icon, label, text, title, titleValue, children }: PillContent & {
-  title: string
-  titleValue?: string
-  children: ReactNode
-}) {
+function DialogPill({ stat, icon, label, text, title, titleValue, children }: DetailsProps) {
   const { open, setOpen, rootRef, panelRef, anchorName } = useStatDialog()
   return (
     <span ref={rootRef} style={{ anchorName }} className={css.anchor} data-composer-stat={stat}>
@@ -154,7 +172,7 @@ function DialogPill({ stat, icon, label, text, title, titleValue, children }: Pi
               {icon}
               {title}
             </span>
-            {titleValue !== undefined && <span className={dialogCss.titleValue}>{titleValue}</span>}
+            <span className={dialogCss.titleValue}>{titleValue}</span>
           </div>
           <div className={dialogCss.titleRule} aria-hidden />
           {children}
@@ -169,7 +187,7 @@ function DialogPill({ stat, icon, label, text, title, titleValue, children }: Pi
  * Turn and step counts with whole-session speed, opening the time and speed
  * dialog; Compact keeps only the speed reading.
  */
-export const ActivityPill = memo(function ActivityPill({ useProjection, usePerformanceUsage, t }: StatPillProps) {
+export const ActivityPill = memo(function ActivityPill({ useProjection, usePerformanceUsage, t, inContextPanel }: StatPillProps) {
   const mode = usePerformanceUsage(value => value)
   const stats = useProjection('sessionStats')
   if (stats === undefined || stats.steps === 0) return null
@@ -177,14 +195,15 @@ export const ActivityPill = memo(function ActivityPill({ useProjection, usePerfo
   const icon = <IconGaugeOutlineRegular />
   if (mode === 'compact') {
     if (speed === null) return null
+    if (inContextPanel) return <Metric stat="activity" icon={icon} title={t('stats.dialog.speed')} value={speed} />
     return <PlainPill stat="activity" icon={icon} {...reading(speed, null)} />
   }
   const counts = t('stats.counts', { turns: stats.turns, steps: stats.steps })
   const content: PillContent = { stat: 'activity', icon, ...reading(counts, speed) }
-  if (stats.llmMs <= 0 && stats.toolMs <= 0 && stats.ttftSteps <= 0 && speed === null) return <PlainPill {...content} />
+  if (!inContextPanel && stats.llmMs <= 0 && stats.toolMs <= 0 && stats.ttftSteps <= 0 && speed === null) return <PlainPill {...content} />
   return (
     // The counts head the dialog, so a cut-off reading stays complete once the dialog opens.
-    <DialogPill {...content} title={t('stats.dialog.title')} titleValue={counts}>
+    <ReadingDetails inContextPanel={inContextPanel} {...content} title={t('stats.dialog.title')} titleValue={counts}>
       <dl className={dialogCss.details} data-session-stats-details>
         {stats.llmMs > 0 && (
           <>
@@ -211,12 +230,12 @@ export const ActivityPill = memo(function ActivityPill({ useProjection, usePerfo
           </>
         )}
       </dl>
-    </DialogPill>
+    </ReadingDetails>
   )
 })
 
 /** Whole-log token total and cache hit; Compact keeps only the cache hit. */
-export const UsagePill = memo(function UsagePill({ useProjection, usePerformanceUsage, t }: StatPillProps) {
+export const UsagePill = memo(function UsagePill({ useProjection, usePerformanceUsage, t, inContextPanel }: StatPillProps) {
   const mode = usePerformanceUsage(value => value)
   const usage = useProjection('tokenUsage')
   // Gated on actual token activity: a session whose steps all settled without
@@ -226,13 +245,14 @@ export const UsagePill = memo(function UsagePill({ useProjection, usePerformance
   const cacheHitText = cacheHit !== null ? t('stats.cacheHit', { percent: cacheHit }) : null
   const icon = <IconDatabaseOutlineRegular />
   if (mode === 'compact') {
+    if (inContextPanel) return cacheHit === null ? null : <Metric stat="usage" icon={icon} title={t('message.turnUsage.cacheHit')} value={cacheHit + '%'} />
     return cacheHitText === null ? null : <PlainPill stat="usage" icon={icon} {...reading(cacheHitText, null)} />
   }
   // Same aggregate as the Turn pill's totalTokens: every prompt-side billing bucket plus output.
   const total = billedInputTokens(usage) + usage.outputTokens
   const totalText = t('message.turnUsage.count', { count: formatTokens(total, t) })
   return (
-    <DialogPill
+    <ReadingDetails inContextPanel={inContextPanel}
       stat="usage"
       icon={icon}
       {...reading(totalText, cacheHitText)}
@@ -265,6 +285,6 @@ export const UsagePill = memo(function UsagePill({ useProjection, usePerformance
         <dd>{exactCount(usage.outputTokens, t)}</dd>
       </dl>
       {/* jscpd:ignore-end */}
-    </DialogPill>
+    </ReadingDetails>
   )
 })

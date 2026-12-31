@@ -10,6 +10,8 @@ kind: "package-reference"
 
 ## 概述
 
+SleepBuddy 按需读取 `session/workReport`。宿主分批处理有权访问的主会话，排除继承历史和子智能体，并按会话版本复用统计结果。宿主根据请求、可见回复和工具结果判断任务类型并估算省时。统计接口不返回消息正文或任务标题，共享查看者无权读取。
+
 `@deepseek-ai/dsh-api-session-controller` 拥有 Host 的 `ctx.sessionController` 服务，以及生成的 Client `session` 和 `skills` Remote namespace。它提供 Session 生命周期与历史、人工后台任务终止和用户可调用 skill（技能）发现。当 Client 需要按 Session 寻址的操作时，请通过 API Gateway 使用它。Agent（智能体）范围的文件引用由 [`dsh-file-reference`](../../context/file-reference/README.zh.md) 提供。
 
 ## 目录

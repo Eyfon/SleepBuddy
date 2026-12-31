@@ -33,6 +33,7 @@ import { EMPTY_CHAT_SNAPSHOT } from './contract/snapshot.ts'
 import { ApprovalCommand } from './chat/ApprovalCommand.tsx'
 import { sessionExecutionHost, sessionFilePath } from './file-path.ts'
 import { ChatView } from './chat/ChatView.tsx'
+import { ReplyFile } from './chat/ReplyMarkdown.tsx'
 import { ChatFlow } from './chat/ChatFlow.tsx'
 import { registerChatNodeRenderers } from './chat/register-node-renderers.ts'
 import { UserContent } from './chat/UserContent.tsx'
@@ -252,6 +253,30 @@ export function apply(ctx: Context): void {
     },
   }, ChatFlow))
 
+  const markdownActions = (sessionId: SessionId): Pick<ChatViewInjected, 'fileDrag' | 'openFile' | 'openExternalLink'> => ({
+    fileDrag: ctx.fileDrag.actions,
+    // Resolve relative links at click time, using the originating session and execution host.
+    openFile: async (path, options) => {
+      const host = sessionExecutionHost(ctx, sessionId)
+      const directory = host?.cwd ?? ctx.sessions.binding(sessionId)?.session.workingDirectory()
+      const url = fileAddressFor(sessionId, directory, path, host?.id)
+      if (options?.line === undefined) ctx.sidebarRight.openResource(url)
+      else ctx.sidebarRight.openResource(url, { params: { line: options.line } })
+      await Promise.resolve()
+    },
+    openExternalLink: (url) => {
+      if (linkOpening.getSnapshot() === 'sidebar' && ctx.get('sidebarRightTabs')?.get('browser') !== undefined) {
+        ctx.sidebarRight.openTab('browser', { params: { url } })
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer')
+      }
+    },
+  })
+  ctx.slots.registerFactory({
+    name: 'conversation.chat.reply.file', scope: 'session', locale: NS,
+    inject: sessionId => ({ openFile: markdownActions(sessionId).openFile }),
+  }, ReplyFile)
+
   ctx.slots.inject('conversation.view', () => {
     const disposeView = ctx.slots.register({
       name: 'conversation.view',
@@ -273,28 +298,10 @@ export function apply(ctx: Context): void {
         const chat = chatSource(binding)
         return {
           ...nodeSources(binding),
-          fileDrag: ctx.fileDrag.actions,
+          ...markdownActions(sessionId),
           hooks: { presentation, interactionIds: ctx.uiConversation.interactions },
           dispatchInteraction: gesture => ctx.uiConversation.interactions.dispatch(sessionId, gesture),
-          // Resolve relative paths against the Session directory at click time. The absolute address
-          // keeps the tab stable after directory changes. Pass line numbers separately so navigation
-          // reuses the tab.
-          openFile: async (path, options) => {
-            const host = sessionExecutionHost(ctx, sessionId)
-            const directory = host?.cwd ?? session.workingDirectory()
-            const url = fileAddressFor(sessionId, directory, path, host?.id)
-            if (options?.line === undefined) ctx.sidebarRight.openResource(url)
-            else ctx.sidebarRight.openResource(url, { params: { line: options.line } })
-            await Promise.resolve()
-          },
           resolveFilePath: sessionFilePath(ctx, sessionId),
-          openExternalLink: (url) => {
-            if (linkOpening.getSnapshot() === 'sidebar' && ctx.get('sidebarRightTabs')?.get('browser') !== undefined) {
-              ctx.sidebarRight.openTab('browser', { params: { url } })
-            } else {
-              window.open(url, '_blank', 'noopener,noreferrer')
-            }
-          },
           loadOlder: () => { void session.loadOlder({ deferConsumption: true }) },
           consumeOlder: () => session.consumeOlder(),
           loadThrough: seq => session.loadThrough(seq),
@@ -346,14 +353,14 @@ export function apply(ctx: Context): void {
     }),
   }, QuotaNoticeHost))
 
-  // One dock entry per pill, so a plugin replaces or adds a single pill by id.
+  // The context popover owns these readings. Keep each entry replaceable by id.
   const statPillInject = () => ({ hooks: { performanceUsage } })
-  ctx.slots.inject('conversation.composer.dock', function* () {
+  ctx.slots.inject('conversation.input.contextStats', function* () {
     yield ctx.slots.register({
-      name: 'conversation.composer.dock', id: 'activity', order: 0, locale: NS, inject: statPillInject,
+      name: 'conversation.input.contextStats', id: 'activity', order: 0, locale: NS, inject: statPillInject,
     }, ActivityPill)
     yield ctx.slots.register({
-      name: 'conversation.composer.dock', id: 'usage', order: 1, locale: NS, inject: statPillInject,
+      name: 'conversation.input.contextStats', id: 'usage', order: 1, locale: NS, inject: statPillInject,
     }, UsagePill)
   })
 

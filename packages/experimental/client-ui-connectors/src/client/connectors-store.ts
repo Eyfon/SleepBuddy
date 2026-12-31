@@ -109,6 +109,6 @@ export class ConnectorsController {
 }
 
 function statusOf(bundle: BundleInfo | undefined): ConnectorStatus {
-  if (bundle?.installed !== true) return 'missing'
+  if (bundle?.installed !== true && bundle?.availability !== 'installation') return 'missing'
   return bundle.enabled ? 'enabled' : 'installed'
 }

@@ -1,28 +1,38 @@
 /**
- * Shows unfinished goals from the Session projection. Wait for live activation state before enabling
+ * Shows active goals and timed outcomes from the Session projection. Wait for live activation state before enabling
  * pause. Creation belongs to the optional /goal command.
  * @see [Use this package](../../README.md#use-this-package)
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { GoalActivation, GoalSnapshot } from '@deepseek-ai/dsh-goal/client'
 import {
   IconCheckOutlineRegular, IconCloseOutlineRegular, IconEditOutlineRegular, IconGoalOutlineRegular,
   IconPauseOutlineRegular, IconPlayOutlineRegular, IconTrashOutlineRegular, InlineEditor, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { InjectFace, PropsLocale, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { InjectFace, PropsLocale, PropsRenderFactories, PropsRenderSlots, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { GoalActionResult, GoalBarActions, GoalBarInjected } from './slots.ts'
 import type { GoalKey } from './locales.ts'
+import { SleepResult, type SleepReceipt } from './SleepResult.tsx'
+import type { SleepHistory } from './slots.ts'
+import type { SleepFile } from './sleep-summary.ts'
+import { DeadlineActions, SleepProgress } from './SleepMode.tsx'
 import css from './GoalBar.module.css'
 
 export interface GoalBarProps extends GoalBarActions {
   /** Current goal snapshot; undefined = capability absent or loading, null = no goal set. */
   goal: GoalSnapshot | null | undefined
+  createdAt?: number
+  history?: SleepHistory | undefined
+  summaryActions?: ReactNode
+  renderFile?: (file: SleepFile) => ReactNode
+  updatedAt?: number
+  rounds?: number
   /** Process-local continuation activation; absent while the live read is pending. */
   activation?: GoalActivation
 }
 
-/** Strip label keys per visible phase; complete goals render nothing. */
+/** Active phases keep the editable controls. */
 const PHASE_LABELS = {
   active: 'phase.active',
   paused: 'phase.paused',
@@ -35,7 +45,9 @@ function activeLabel(activation: GoalActivation | undefined, t: TranslateNS<'goa
   return t(PHASE_LABELS.active)
 }
 
-export function GoalBar({ goal, activation, onEdit, onPause, onResume, onClear, t }: GoalBarProps & PropsLocale<'goal'>) {
+export function GoalBar({ goal, activation, createdAt, history, summaryActions, renderFile, updatedAt, rounds, onResize, onEdit, onPause, onResume, onClear, t }: GoalBarProps & PropsLocale<'goal'>) {
+  const [stopped, setStopped] = useState<SleepReceipt>()
+  const [hidden, setHidden] = useState<string>()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState(false)
@@ -50,6 +62,7 @@ export function GoalBar({ goal, activation, onEdit, onPause, onResume, onClear, 
     setEditing(false)
     setActionError(null)
     setClearedGoalId(null)
+    if (goalId) setStopped(undefined)
   }, [goalId])
 
   // React state disables the controls on the next render; the ref closes the
@@ -59,11 +72,17 @@ export function GoalBar({ goal, activation, onEdit, onPause, onResume, onClear, 
     pendingRef.current = true
     setPending(true)
     setActionError(null)
-    const result = await action()
-    pendingRef.current = false
-    setPending(false)
-    if (!result.ok) setActionError(`${result.error.message} (${result.error.code})`)
-    return result
+    try {
+      const result = await action()
+      if (!result.ok) setActionError(`${result.error.message} (${result.error.code})`)
+      return result
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error))
+      return undefined
+    } finally {
+      pendingRef.current = false
+      setPending(false)
+    }
   }, [])
 
   const handleEdit = useCallback(async () => {
@@ -75,14 +94,52 @@ export function GoalBar({ goal, activation, onEdit, onPause, onResume, onClear, 
 
   const handleClear = useCallback(async (clearedId: GoalSnapshot['id']) => {
     const result = await runAction(onClear)
-    if (result?.ok) setClearedGoalId(clearedId)
-  }, [onClear, runAction])
+    if (!result?.ok) return
+    setClearedGoalId(clearedId)
+    if (goal?.sleep && goal.id === clearedId && updatedAt !== undefined && goal.blockedReason?.code !== 'sleep-deadline') {
+      const ended = Date.now()
+      const remaining = goal.sleep.remainingMs - (goal.phase === 'active' ? Math.max(0, ended - updatedAt) : 0)
+      setStopped({ id: clearedId, objective: goal.objective, started: createdAt ?? updatedAt, ended, outcome: 'stopped',
+        elapsed: goal.sleep.minutes * 60_000 - Math.max(0, remaining), rounds: rounds ?? 0 })
+    }
+  }, [onClear, runAction, goal, createdAt, updatedAt, rounds])
 
   const saveEdit = useCallback((): void => { void handleEdit() }, [handleEdit])
   const cancelEdit = useCallback((): void => { setEditing(false) }, [])
 
-  // Loading, absent, and complete goals have no strip at all.
-  if (goal === undefined || goal === null || goal.phase === 'complete' || goal.id === clearedGoalId) return null
+  const finished: SleepReceipt | undefined = goal?.phase === 'complete' && goal.sleep && updatedAt !== undefined
+    ? { id: goal.id, outcome: 'complete', objective: goal.objective, started: createdAt ?? updatedAt, ended: updatedAt,
+      elapsed: Math.max(0, goal.sleep.minutes * 60_000 - goal.sleep.remainingMs), rounds: rounds ?? 0 }
+    : !goal || goal.id === clearedGoalId ? stopped : undefined
+  const finishedId = finished?.id
+  const dismissResult = useCallback(() => { setHidden(finishedId); setStopped(undefined) }, [finishedId])
+  const resizeSleep = useCallback(async (minutes: number) =>
+    onResize ? runAction(() => onResize(minutes)) : undefined, [onResize, runAction])
+  const stopSleep = useCallback(() => { if (goalId) void handleClear(goalId) }, [goalId, handleClear])
+  const editSleep = useCallback(() => {
+    if (goal) { setDraft(goal.objective); setEditing(true) }
+  }, [goal])
+  const toggleSleep = useCallback(() => {
+    void runAction(goal?.phase === 'active' && activation === 'armed' ? onPause : onResume)
+  }, [goal?.phase, activation, onPause, onResume, runAction])
+  if (finished && finished.id !== hidden) {
+    return <SleepResult key={finished.id} receipt={finished} history={history} renderFile={renderFile} t={t}
+      dismiss={dismissResult}>
+      {finished.outcome === 'complete' && summaryActions}
+    </SleepResult>
+  }
+  if (!goal || goal.phase === 'complete' || goal.id === clearedGoalId) return null
+
+  if (goal.sleep && goal.phase === 'blocked' && goal.blockedReason?.code === 'sleep-deadline'
+    && goal.sleep.remainingMs === 0 && updatedAt !== undefined && onResize) {
+    return <SleepResult key={goal.id} receipt={{ id: goal.id, outcome: 'deadline', objective: goal.objective,
+      started: createdAt ?? updatedAt, ended: updatedAt, elapsed: goal.sleep.minutes * 60_000, rounds: rounds ?? 0 }}
+    history={history} renderFile={renderFile} t={t}>
+      {summaryActions}
+      <DeadlineActions t={t} goal={goal} budget={goal.sleep} rounds={rounds ?? 0} pending={pending} error={actionError}
+        resize={resizeSleep} stop={stopSleep}/>
+    </SleepResult>
+  }
 
   if (editing) {
     return (
@@ -123,6 +180,17 @@ export function GoalBar({ goal, activation, onEdit, onPause, onResume, onClear, 
         </div>
       </div>
     )
+  }
+
+  if (goal.sleep && updatedAt !== undefined && onResize) {
+    return <div className={css.dock} data-goal-bar>
+      <SleepProgress summaryActions={summaryActions} goal={goal} budget={goal.sleep} updatedAt={updatedAt} rounds={rounds ?? 0}
+        activation={activation} pending={pending} error={actionError}
+        resize={resizeSleep}
+        edit={editSleep}
+        toggle={toggleSleep}
+        stop={stopSleep} t={t} />
+    </div>
   }
 
   const title = goal.phase === 'blocked' ? goal.blockedReason?.message : undefined
@@ -175,12 +243,15 @@ export function GoalBar({ goal, activation, onEdit, onPause, onResume, onClear, 
 export type GoalDockProps =
   import('@deepseek-ai/dsh-client-ui-slots/client').PropsRuntime<'conversation.input.dock'>
   & InjectFace<GoalBarInjected>
+  & PropsRenderSlots<'conversation.input.summaryActions'>
+  & PropsRenderFactories
   & PropsLocale<'goal'>
 
 /** Dock adapter: overlays process-local activation on the durable goal projection. */
 export function GoalDock({
-  useProjection, useGoalActivation, onEdit, onPause, onResume, onClear, t,
+  sessionId, history, renderSlot, renderFactorySlot, useProjection, useGoalActivation, onResize, onEdit, onPause, onResume, onClear, t,
 }: GoalDockProps) {
+  const renderFile = useCallback((file: SleepFile) => renderFactorySlot('conversation.chat.reply.file', { file }), [renderFactorySlot])
   const projection = useProjection('goal')
   const goal = projection === undefined || projection === null ? projection : projection.goal
   const goalId = goal?.id
@@ -190,8 +261,12 @@ export function GoalDock({
   ))
 
   return (
-    <GoalBar
+    <GoalBar key={sessionId} history={history}
+      renderFile={renderFile}
+      summaryActions={goal?.sleep ? renderSlot('conversation.input.summaryActions', {}) : null}
       goal={goal}
+      {...projection ? { createdAt: projection.createdAt, updatedAt: projection.updatedAt, rounds: projection.roundsStarted } : {}}
+      {...onResize ? { onResize } : {}}
       {...activation === undefined ? {} : { activation }}
       onEdit={onEdit}
       onPause={onPause}

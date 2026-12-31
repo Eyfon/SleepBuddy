@@ -44,7 +44,7 @@ export function HeaderLeadingControls({
         </button>
       </Tooltip>
       {desktop && canStartSession && (
-        <Tooltip label={t('session.new.label')} shortcutKeys={newShortcut?.keys} delayMs={500}>
+        <Tooltip label={t('session.new.label')} delayMs={500}>
           <button
             type="button"
             className={css.iconButton}

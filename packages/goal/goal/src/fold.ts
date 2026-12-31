@@ -4,6 +4,7 @@ import type { MessageSource } from '@deepseek-ai/dsh-llm'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { GoalId } from './types.ts'
+import { advanceBudget } from './sleep.ts'
 import { GOAL_CHANGE_VERSION } from './runtime.ts'
 import type { GoalBlockReason, GoalPhase, GoalRef, GoalSnapshot } from './types.ts'
 import type {
@@ -100,16 +101,30 @@ function decodeSnapshot(value: unknown): GoalSnapshot {
     throw new Error('goal change goal.phase is invalid')
   }
   const phase = value['phase'] as GoalPhase
+  let sleep: GoalSnapshot['sleep']
+  if ('sleep' in value) {
+    const b = value['sleep']
+    if (!isRecord(b)) throw new Error('invalid sleep budget')
+    const fixed = b['fixedRounds'] === true
+    if (Object.keys(b).sort().join(',') !== (fixed ? 'fixedRounds,minutes,remainingMs' : 'minutes,remainingMs')) {
+      throw new Error('invalid sleep budget')
+    }
+    const minutes = positiveInteger(b['minutes'], 'sleep.minutes')
+    const remainingMs = nonNegativeInteger(b['remainingMs'], 'sleep.remainingMs')
+    if (minutes > 1440 || remainingMs > minutes * 60_000) throw new Error('invalid sleep budget range')
+    sleep = fixed ? { minutes, remainingMs, fixedRounds: true } : { minutes, remainingMs }
+  }
   const expectedKeys = phase === 'blocked'
     ? 'blockedReason,id,maxGoalRounds,objective,phase,revision'
     : 'id,maxGoalRounds,objective,phase,revision'
-  if (Object.keys(value).sort().join(',') !== expectedKeys) {
+  if (Object.keys(value).sort().join(',') !== expectedKeys + (sleep ? ',sleep' : '')) {
     throw new Error(`goal change goal for phase ${phase} must have exactly ${expectedKeys} fields`)
   }
   return {
     id: brandString<GoalId>(value['id']),
     revision: positiveInteger(value['revision'], 'goal.revision'),
     objective: value['objective'],
+    ...sleep === undefined ? {} : { sleep },
     phase,
     maxGoalRounds: positiveInteger(value['maxGoalRounds'], 'goal.maxGoalRounds'),
     ...phase === 'blocked' ? { blockedReason: decodeBlockReason(value['blockedReason']) } : {},
@@ -213,6 +228,13 @@ function validateSnapshotTransition(
     || change.roundsStarted !== state.roundsStarted) {
     throw new Error(`goal ${change.operation} does not preserve the current counters and timestamps`)
   }
+  const adjusted = change.operation === 'edit' && next.sleep?.minutes !== current.sleep?.minutes
+  const expected = advanceBudget(current, state.updatedAt, change.updatedAt, adjusted ? next.sleep?.minutes : undefined)
+  if (next.sleep?.minutes !== expected?.minutes || next.sleep?.remainingMs !== expected?.remainingMs
+    || (current.sleep?.fixedRounds !== next.sleep?.fixedRounds && (change.operation !== 'edit' || current.sleep?.fixedRounds))
+    || (change.operation === 'resume' && expected?.remainingMs === 0)) {
+    throw new Error('invalid sleep clock transition')
+  }
   switch (change.operation) {
     case 'edit':
       if (next.phase !== current.phase
@@ -293,6 +315,9 @@ export function applyGoalChange(state: GoalFoldState, change: GoalChangeMeta): v
       || (state.goal !== undefined && state.goal.phase !== 'complete')
       || state.seenGoalIds.has(change.goal.id)) {
       throw new Error('goal create requires a fresh active revision-one goal with zero rounds')
+    }
+    if (change.goal.sleep && change.goal.sleep.remainingMs !== change.goal.sleep.minutes * 60_000) {
+      throw new Error('sleep goal must start with its full budget')
     }
     state.seenGoalIds.add(change.goal.id)
   } else {

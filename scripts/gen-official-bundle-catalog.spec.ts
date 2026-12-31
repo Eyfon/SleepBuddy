@@ -157,3 +157,18 @@ describe('Official bundle catalog generation', () => {
     expect(existsSync(join(root, output))).toBe(false)
   })
 })
+
+it('allows explicit SleepBuddy agent and connector dependencies while rejecting missing or unrelated packages', () => {
+  const root = fixture()
+  const name = ON_DEMAND_BUNDLES[0]
+  const cli = { name: '@deepseek-ai/dsh', sleepBuddy: { preinstalled: [name] } }
+  write(root, 'apps/cli/package.json', cli)
+  expect(() => generateOfficialBundleCatalog(root)).toThrow('direct workspace dependencies')
+  write(root, 'apps/cli/package.json', { ...cli, dependencies: { [name]: 'workspace:*' } })
+  expect(generateOfficialBundleCatalog(root).map(entry => entry.packageName)).toContain(name)
+  const connector = CONNECTOR_BUNDLES[0]
+  write(root, 'apps/cli/package.json', { ...cli, sleepBuddy: { preinstalled: [connector] }, dependencies: { [connector]: 'workspace:*' } })
+  expect(generateOfficialBundleCatalog(root, CONNECTOR_BUNDLES).map(entry => entry.packageName)).toContain(connector)
+  write(root, 'apps/cli/package.json', { ...cli, sleepBuddy: { preinstalled: ['extra'] }, dependencies: { extra: 'workspace:*' } })
+  expect(() => generateOfficialBundleCatalog(root)).toThrow('direct workspace dependencies')
+})

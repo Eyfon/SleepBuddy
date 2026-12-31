@@ -74,15 +74,43 @@ describe('ContextMeter', () => {
     expect(view.queryByRole('dialog')).toBeNull()
   })
 
-  it('renders its reading tooltip outside the composer subtree', () => {
+  it('allows focus to leave the ring for a panel click but closes on Tab', () => {
+    const view = meter({ contextPressure: { pressureTokens: 32_000, contextWindow: 128_000 } })
+    const trigger = view.getByRole('button')
+    fireEvent.click(trigger)
+    fireEvent.blur(trigger)
+    expect(view.getByRole('dialog')).toBeTruthy()
+    fireEvent.keyDown(trigger, { key: 'Tab' })
+    expect(view.queryByRole('dialog')).toBeNull()
+  })
+
+  it('shows one full panel on hover and keeps it open while crossing the gap', () => {
     vi.useFakeTimers()
     try {
-      const view = meter({ contextPressure: { pressureTokens: 32_000, contextWindow: 128_000 } })
-      fireEvent.pointerEnter(view.getByRole('button', { name: '上下文已用 25%' }))
-      act(() => { vi.advanceTimersByTime(200) })
-      const tooltip = view.getByRole('tooltip')
-      expect(view.container.contains(tooltip)).toBe(false)
-      expect(document.body.contains(tooltip)).toBe(true)
+      const view = meter({
+        contextPressure: { pressureTokens: 32_000, contextWindow: 128_000 },
+        contextBreakdown: BREAKDOWN,
+      })
+      const trigger = view.getByRole('button', { name: '上下文已用 25%' })
+      const pointer = (target: Element, type: 'pointerover' | 'pointerout', pointerType = 'mouse') => {
+        fireEvent(target, Object.assign(new MouseEvent(type, { bubbles: true }), { pointerType }))
+      }
+      pointer(trigger, 'pointerover', 'touch')
+      expect(view.queryByRole('dialog')).toBeNull()
+      pointer(trigger, 'pointerover')
+      const panel = view.getByRole('dialog')
+      expect(panel.textContent).toContain('工具定义~21.5K')
+      fireEvent.click(trigger)
+      expect(view.getByRole('dialog')).toBe(panel)
+      pointer(trigger, 'pointerout')
+      act(() => { vi.advanceTimersByTime(80) })
+      pointer(panel, 'pointerover')
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(view.queryByRole('tooltip')).toBeNull()
+      expect(view.getByRole('dialog')).toBe(panel)
+      pointer(panel, 'pointerout')
+      act(() => { vi.advanceTimersByTime(250) })
+      expect(view.queryByRole('dialog')).toBeNull()
     } finally {
       vi.useRealTimers()
     }

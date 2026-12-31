@@ -1,5 +1,5 @@
-DeepSeek Harness
-DeepSeek Harness
+SleepBuddy
+SleepBuddy
 Browser didn’t open automatically?
 Copy sign-in link
 Completing sign in… [disabled]

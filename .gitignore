@@ -58,3 +58,23 @@ native/system/test/bin/
 /Heap.*.heapsnapshot
 /report.*.json
 /review-*.html
+
+# Generated Windows connector tools and guides (see scripts/stage-sleepbuddy-connectors.mjs)
+/packages/connector/*/offline/
+
+# Keep local SleepBuddy profiles, authentication state and diagnostic exports private.
+.env.*
+!.env.example
+!.env.*.example
+.credentials.yaml
+.credentials.yml
+.anonymous-user-id
+/.sleepbuddy/
+/.dsh/
+/electron-data/
+/data/
+/sleepbuddy-data/
+*.heapsnapshot
+*.har
+*.key
+*.pfx

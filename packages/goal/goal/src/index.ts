@@ -48,6 +48,8 @@ import type {
   GoalSnapshotChangeMeta,
 } from './domain.ts'
 
+import { advanceBudget, sleepBudget } from './sleep.ts'
+import { effectiveRoundLimit, MAX_SLEEP_ROUNDS } from './rounds.ts'
 export type * from './types.ts'
 export type * from './domain.ts'
 export { GOAL_CHANGE_VERSION, GoalError, GoalId } from './runtime.ts'
@@ -69,6 +71,11 @@ const goalProjectionSchema: ZodType<GoalProjection | null> = zod.union([
       phase: zod.union([zod.literal('active'), zod.literal('paused'), zod.literal('blocked'), zod.literal('complete')]),
       blockedReason: zod.object({ code: zod.string(), message: zod.string() }).optional(),
       maxGoalRounds: zod.number().int().positive(),
+      sleep: zod.object({
+        minutes: zod.number().int().min(1).max(1440),
+        remainingMs: zod.number().int().nonnegative(),
+        fixedRounds: zod.literal(true).optional(),
+      }).strict().refine(b => b.remainingMs <= b.minutes * 60_000).optional(),
     }),
     roundsStarted: zod.number().int().nonnegative(),
     createdAt: zod.number(),
@@ -162,12 +169,12 @@ export const goalProjectionDefinition = {
   init: (): GoalProjectionState => ({ current: null, seenGoalIds: [], failure: null }),
   apply: applyGoalProjection,
   wire: { viewSchema: goalProjectionSchema, view: state => state.current },
-  stateVersion: 6,
+  stateVersion: 8,
 } satisfies ProjectionDefinition<'goal', GoalProjectionState>
 
 /** Deployment defaults for goal creation. */
 export interface Config {
-  /** Total rounds used when a create request omits its own cap. */
+  /** Default cap for ordinary goals. All SleepBuddy durations share the same ceiling. */
   defaultMaxGoalRounds?: number
 }
 
@@ -188,6 +195,7 @@ interface GoalRuntimeState {
 
 /** Validated create input with every deployment default materialized. */
 interface ResolvedCreateGoal {
+  readonly sleep?: NonNullable<GoalSnapshot['sleep']>
   readonly objective: string
   readonly maxGoalRounds: number
 }
@@ -208,11 +216,23 @@ function resolveObjective(value: string): string {
   return value.trim()
 }
 
+/** Only new duration choices have a 15-minute minimum. Historic shorter clocks must still replay. */
+function resolveSleepMinutes(minutes: number | undefined): number | undefined {
+  if (minutes !== undefined && (!Number.isSafeInteger(minutes) || minutes < 15 || minutes > 1440)) {
+    throw new GoalError('大睡时长须为 15 到 1440 的整数分钟。', 'GOAL_INVALID_EDIT')
+  }
+  return minutes
+}
+
 /** Materialize deployment defaults and validate one create request. */
 function resolveCreateGoal(request: CreateGoalRequest, defaultMaxGoalRounds: number): ResolvedCreateGoal {
+  const minutes = resolveSleepMinutes(request.sleepMinutes)
+  const sleep = minutes === undefined ? undefined : sleepBudget(minutes)
+  const requested = resolveMaxGoalRounds(request.maxGoalRounds ?? (sleep ? MAX_SLEEP_ROUNDS : defaultMaxGoalRounds))
   return {
     objective: resolveObjective(request.objective),
-    maxGoalRounds: resolveMaxGoalRounds(request.maxGoalRounds ?? defaultMaxGoalRounds),
+    maxGoalRounds: sleep ? Math.min(requested, MAX_SLEEP_ROUNDS) : requested,
+    ...sleep === undefined ? {} : { sleep: request.maxGoalRounds === undefined ? sleep : { ...sleep, fixedRounds: true } },
   }
 }
 
@@ -317,12 +337,13 @@ export class GoalService extends TypertRemoteService {
       objective: spec.objective,
       phase: 'active',
       maxGoalRounds: spec.maxGoalRounds,
+      ...spec.sleep === undefined ? {} : { sleep: spec.sleep },
     }
     return this.commitSnapshot(agent, runtime, 'create', goal, 0, now, now, 'armed')
   }
 
   /**
-   * Edit objective and/or round cap without changing phase.
+   * Edit the objective, round cap or total duration without changing phase.
    * @param agent - owning live agent.
    * @param ref - expected current revision.
    * @param request - at least one replacement field.
@@ -333,16 +354,27 @@ export class GoalService extends TypertRemoteService {
     const [state, runtime] = this.prepareMutation(agent)
     const currentState = this.expectCurrent(state, ref)
     const current = currentState.goal
-    if (request.objective === undefined && request.maxGoalRounds === undefined) {
-      throw new GoalError('goal edit requires objective and/or maxGoalRounds', 'GOAL_INVALID_EDIT')
+    if (request.objective === undefined && request.maxGoalRounds === undefined && request.sleepMinutes === undefined) {
+      throw new GoalError('goal edit requires objective, maxGoalRounds or sleepMinutes', 'GOAL_INVALID_EDIT')
+    }
+    const minutes = resolveSleepMinutes(request.sleepMinutes)
+    let limit = resolveMaxGoalRounds(request.maxGoalRounds ?? current.maxGoalRounds)
+    if (current.sleep && (minutes !== undefined || request.maxGoalRounds !== undefined)) {
+      // Reselecting a duration upgrades legacy automatic caps without refilling spent rounds.
+      limit = current.sleep.fixedRounds || request.maxGoalRounds !== undefined
+        ? Math.min(limit, MAX_SLEEP_ROUNDS) : MAX_SLEEP_ROUNDS
+      if (limit <= currentState.roundsStarted) {
+        throw new GoalError('已用轮次达到所选上限，调整时长不会重置轮次。', 'GOAL_INVALID_EDIT')
+      }
     }
     const goal: GoalSnapshot = {
       ...current,
       revision: current.revision + 1,
       ...request.objective === undefined ? {} : { objective: resolveObjective(request.objective) },
-      ...request.maxGoalRounds === undefined ? {} : { maxGoalRounds: resolveMaxGoalRounds(request.maxGoalRounds) },
+      maxGoalRounds: limit,
+      ...current.sleep && request.maxGoalRounds !== undefined ? { sleep: { ...current.sleep, fixedRounds: true } } : {},
     }
-    return this.commitCurrent(agent, currentState, runtime, 'edit', goal, runtime.activation)
+    return this.commitCurrent(agent, currentState, runtime, 'edit', goal, runtime.activation, minutes)
   }
 
   /**
@@ -375,7 +407,8 @@ export class GoalService extends TypertRemoteService {
     if (current.phase === 'active' && runtime.activation === 'armed') {
       throw new GoalError(`goal "${current.id}" is already active and armed`, 'GOAL_INVALID_TRANSITION')
     }
-    if (currentState.roundsStarted >= current.maxGoalRounds) {
+    if (currentState.roundsStarted >= effectiveRoundLimit(current)) {
+      if (current.sleep) throw new GoalError('大睡模式的自动轮次已用完。', 'GOAL_INVALID_TRANSITION')
       throw new GoalError(
         `goal "${current.id}" exhausted ${current.maxGoalRounds} goal rounds; increase maxGoalRounds before resuming`,
         'GOAL_INVALID_TRANSITION',
@@ -557,15 +590,21 @@ export class GoalService extends TypertRemoteService {
     operation: Exclude<GoalOperation, 'create' | 'clear'>,
     goal: GoalSnapshot,
     activation: GoalActivation,
+    sleepMinutes?: number,
   ): GoalView {
+    const now = this.nextMutationTime(state)
+    const sleep = advanceBudget(operation === 'edit' ? goal : state.goal, state.updatedAt, now, sleepMinutes)
+    if (operation === 'resume' && sleep?.remainingMs === 0) {
+      throw new GoalError('大睡时间已到，请先增加总时长。', 'GOAL_INVALID_TRANSITION')
+    }
     return this.commitSnapshot(
       agent,
       runtime,
       operation,
-      goal,
+      sleep === undefined ? goal : { ...goal, sleep },
       state.roundsStarted,
       state.createdAt,
-      this.nextMutationTime(state),
+      now,
       activation,
     )
   }
@@ -598,6 +637,7 @@ export class GoalService extends TypertRemoteService {
     this.commit(agent, runtime, change, activation)
     return {
       ...goal,
+      maxGoalRounds: effectiveRoundLimit(goal),
       roundsStarted,
       createdAt,
       updatedAt,
@@ -630,6 +670,8 @@ export class GoalService extends TypertRemoteService {
     if (state === null) return undefined
     return {
       ...state.goal,
+      maxGoalRounds: effectiveRoundLimit(state.goal),
+      ...state.goal.sleep === undefined ? {} : { sleep: { ...state.goal.sleep } },
       roundsStarted: state.roundsStarted,
       createdAt: state.createdAt,
       updatedAt: state.updatedAt,

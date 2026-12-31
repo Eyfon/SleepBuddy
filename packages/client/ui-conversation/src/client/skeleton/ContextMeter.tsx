@@ -1,14 +1,14 @@
-/** Composer context-occupancy meter: a ring and percentage below the card fed by the
- * `contextPressure` projection, with a click-open panel of the heuristic
+/** Composer context-occupancy meter: a ring beside the model fed by the
+ * `contextPressure` projection, with a shared hover and touch panel of the heuristic
  * `contextBreakdown` composition (system prompt, tools, conversation).
  * Renders nothing until a provider reports both pressure and a route
  * capacity. */
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { UseProjection } from '@deepseek-ai/dsh-api-session-controller/client'
 // Type-only: the `contextPressure` / `contextBreakdown` projection key merges.
 import type {} from '@deepseek-ai/dsh-token-meter/client'
-import { Tooltip, useDismissOnOutsidePointer } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { useDismissOnOutsidePointer } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ComposerBarProps } from '../contract/slots.ts'
 import { contextOccupancy } from '../context-occupancy.ts'
 import css from './ContextMeter.module.css'
@@ -48,22 +48,40 @@ function formatTokens(value: number, t: ComposerBarProps['t']): string {
 
 export interface ContextMeterProps {
   useProjection: UseProjection
+  /** Session statistics are mounted inside the same document portal as the context breakdown. */
+  renderStats?: () => ReactNode
   /** The owning bar's locale seat, passed down as a plain prop. */
   t: ComposerBarProps['t']
   /** The owning bar's application-document portal, which holds the breakdown panel. */
   Portal: ReturnType<ComposerBarProps['useDocumentPortal']>
 }
 
-export function ContextMeter({ useProjection, t, Portal }: ContextMeterProps) {
+export function ContextMeter({ useProjection, t, Portal, renderStats }: ContextMeterProps) {
   const pressure = useProjection('contextPressure')
   const breakdown = useProjection('contextBreakdown')
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLSpanElement | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const hovering = useRef(false)
+  const keepOpen = useCallback(() => {
+    clearTimeout(closeTimer.current)
+    closeTimer.current = undefined
+  }, [])
+  const leave = useCallback(() => {
+    keepOpen()
+    // Let the pointer cross the gap to the portaled details, including scrollable long panels.
+    closeTimer.current = setTimeout(() => { setOpen(false) }, 180)
+  }, [keepOpen])
   const context = contextOccupancy(pressure)
   const available = context !== null
   const anchorName = `--dsh-context-${useId().replace(/[^\w-]/g, '')}`
   useDismissOnOutsidePointer(rootRef, open && available, setOpen, panelRef)
+
+  useEffect(() => {
+    if (!open || !available) { keepOpen(); hovering.current = false }
+    return keepOpen
+  }, [open, available, keepOpen])
 
   // A model switch can temporarily remove capacity while this component stays
   // mounted. Close the now-unavailable panel instead of preserving stale UI.
@@ -96,33 +114,50 @@ export function ContextMeter({ useProjection, t, Portal }: ContextMeterProps) {
 
   return (
     <span ref={rootRef} style={{ anchorName }} className={css.root}>
-      <Tooltip label={t('context.aria', { percent: reading })} side="top" delayMs={200} disabled={open} portal>
-        <button
-          type="button"
-          className={css.trigger}
-          aria-label={t('context.aria', { percent: reading })}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={() => { setOpen(!open) }}
-        >
-          <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden>
-            <circle className={css.track} cx="7" cy="7" r={RADIUS} />
-            <circle
-              className={css.fill}
-              cx="7"
-              cy="7"
-              r={RADIUS}
-              strokeDasharray={`${CIRCUMFERENCE * percent / 100} ${CIRCUMFERENCE}`}
-              transform="rotate(-90 7 7)"
-            />
-          </svg>
-          <span>{reading}</span>
-        </button>
-      </Tooltip>
+      <button
+        type="button"
+        className={css.trigger}
+        data-context-meter
+        aria-label={t('context.aria', { percent: reading })}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== 'mouse') return
+          hovering.current = true
+          keepOpen()
+          setOpen(true)
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== 'mouse') return
+          hovering.current = false
+          leave()
+        }}
+        onClick={() => {
+          keepOpen()
+          setOpen(current => hovering.current || !current)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Tab' && !hovering.current) setOpen(false)
+        }}
+      >
+        <svg viewBox="0 0 14 14" width="16" height="16" aria-hidden>
+          <circle className={css.track} cx="7" cy="7" r={RADIUS} />
+          <circle
+            className={css.fill}
+            cx="7"
+            cy="7"
+            r={RADIUS}
+            strokeDasharray={`${CIRCUMFERENCE * percent / 100} ${CIRCUMFERENCE}`}
+            transform="rotate(-90 7 7)"
+          />
+        </svg>
+      </button>
       {/* Escape anywhere closes the panel. */}
       {open && <Portal onKeyDown={closeOnEscape}>
         <div
           ref={panelRef}
+          onPointerEnter={keepOpen}
+          onPointerLeave={(event) => { if (event.pointerType === 'mouse') leave() }}
           className={css.panel}
           style={{ positionAnchor: anchorName }}
           role="dialog"
@@ -162,6 +197,7 @@ export function ContextMeter({ useProjection, t, Portal }: ContextMeterProps) {
               ))}
             </dl>
           )}
+          <div className={css.stats}>{renderStats?.()}</div>
         </div>
       </Portal>}
     </span>

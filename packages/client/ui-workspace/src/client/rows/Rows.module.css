@@ -496,3 +496,11 @@
     transition: none;
   }
 }
+
+.pillow { display: inline-flex; flex: none; align-items: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .pillow[data-state='ongoing'] { animation: working 1.6s ease-in-out infinite; }
+}
+@keyframes working { 50% { transform: translateY(-2px); } }
+
+.sessionRow.selected { background-color: var(--dsw-specific-sidebar-nav-item-active); font-weight: 550; }

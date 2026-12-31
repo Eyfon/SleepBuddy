@@ -1299,3 +1299,132 @@ describe('same-session goal driving', () => {
     expect(test.ctx.agents.get(handle.agent.id)).toBeUndefined()
   })
 })
+
+describe('SleepBuddy timed goals', () => {
+  it('dispatches the 257th automatic round of an eight-hour task', async () => {
+    const replies = Array.from({ length: 256 }, (_, i) => textResponse('Checked item ' + (i + 1)))
+    const { ctx, agent, adapter } = await harness([...replies, 'hang'])
+    const goal = ctx.goals.create(agent, { objective: 'Review 300 items', sleepMinutes: 480 })
+    await vi.waitFor(() => { expect(adapter.requests.length).toBe(257) }, { timeout: 30_000 })
+    expect(requestText(adapter.requests[256]!)).toContain('Round: 257/512')
+    expect(ctx.goals.get(agent)).toMatchObject({ phase: 'active', roundsStarted: 257 })
+    ctx.goals.pause(agent, goal)
+    await agent.whenIdle()
+  }, 35_000)
+
+  it.each([15, 1440])('wraps up a %i-minute goal and stops after exactly 512 rounds', async (sleepMinutes) => {
+    const limit = 512
+    const replies = Array.from({ length: limit }, (_, i) => textResponse('Checked item ' + (i + 1)))
+    const { ctx, agent, adapter } = await harness([...replies, 'hang'])
+    ctx.goals.create(agent, { objective: 'Verify each item', sleepMinutes })
+    await vi.waitFor(() => {
+      expect(ctx.goals.get(agent)?.blockedReason?.code).toBe('round-limit')
+    }, { timeout: 55_000 })
+    const stopped = ctx.goals.get(agent)!
+    expect(stopped).toMatchObject({ phase: 'blocked', roundsStarted: limit, maxGoalRounds: limit })
+    expect(stopped.sleep?.remainingMs).toBeGreaterThan(0)
+    expect(adapter.requests).toHaveLength(limit)
+    expect(requestText(adapter.requests[limit - 4]!)).not.toContain('Wrap up now')
+    expect(requestText(adapter.requests[limit - 3]!)).toContain('Wrap up now')
+    expect(requestText(adapter.requests[limit - 1]!)).toContain('Final automatic round')
+    expect(() => ctx.goals.resume(agent, stopped)).toThrow('自动轮次已用完')
+    expect(() => ctx.goals.edit(agent, stopped, { sleepMinutes: 1440 })).toThrow('调整时长不会重置轮次')
+    expect(adapter.requests).toHaveLength(limit)
+  }, 60_000)
+
+  it('still stops a timed goal at an explicit round cap', async () => {
+    const { ctx, agent, adapter } = await harness([textResponse('first'), textResponse('second')])
+    const goal = ctx.goals.create(agent, { objective: 'Check the overnight plan', sleepMinutes: 480, maxGoalRounds: 2 })
+    expect(goal.maxGoalRounds).toBe(2)
+    const stopped = await waitForGoal(ctx, agent, value => value?.phase === 'blocked')
+    expect(stopped?.blockedReason?.code).toBe('round-limit')
+    expect(adapter.requests).toHaveLength(2)
+  })
+
+  it('cancels a hung step after bounded grace, without renewing its budget on resume', async () => {
+    const { ctx, agent, adapter } = await harness(['hang'])
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      ctx.goals.create(agent, { objective: 'Bound the wait', sleepMinutes: 15 })
+      await waitForRequests(adapter, 1)
+      const goal = ctx.goals.get(agent)!
+      await vi.advanceTimersByTimeAsync(goal.updatedAt + 900_000 - Date.now())
+      expect(ctx.goals.get(agent)?.phase).toBe('active')
+      await vi.advanceTimersByTimeAsync(300_000)
+      await agent.whenIdle()
+      const stopped = ctx.goals.get(agent)!
+      expect(stopped.blockedReason?.code).toBe('sleep-deadline')
+      expect(stopped.sleep?.remainingMs).toBe(0)
+      expect(() => ctx.goals.resume(agent, stopped)).toThrow()
+      expect(adapter.requests).toHaveLength(1)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('stops identical idle replies before spending another round', async () => {
+    const { ctx, agent, adapter } = await harness(Array.from({ length: 4 }, () => textResponse('No changes.')))
+    ctx.goals.create(agent, { objective: 'Review', sleepMinutes: 60 })
+    const stopped = await waitForGoal(ctx, agent, goal => goal?.phase === 'blocked')
+    expect(stopped?.blockedReason?.code).toBe('sleep-repetition')
+    expect(adapter.requests).toHaveLength(3)
+  })
+
+  it('does not stop a resized goal at the old deadline', async () => {
+    const { ctx, agent, adapter } = await harness(['hang'])
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      const start = ctx.goals.create(agent, { objective: 'Keep working', sleepMinutes: 15 })
+      await waitForRequests(adapter, 1)
+      const edited = ctx.goals.edit(agent, start, { sleepMinutes: 30 })
+      await vi.advanceTimersByTimeAsync(1_210_000)
+      expect(ctx.goals.get(agent)?.phase).toBe('active')
+      expect(agent.status).toBe('running')
+      ctx.goals.clear(agent, edited)
+      await agent.whenIdle()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('spends time across rounds, asks for a critical review and stops dispatch at cutoff', async () => {
+    const { ctx, agent, adapter } = await harness([textResponse('draft'), textResponse('review'), textResponse('done')])
+    const now = vi.spyOn(Date, 'now').mockReturnValue(2_000_000)
+    try {
+      let rounds = 0
+      ctx.on('agent/status', ({ status }) => {
+        if (status === 'idle') now.mockReturnValue(2_000_000 + (++rounds === 1 ? 895_000 : 901_000))
+      })
+      ctx.goals.create(agent, { objective: 'Test all paths', sleepMinutes: 15 })
+      const done = await waitForGoal(ctx, agent, goal => goal?.phase === 'blocked')
+      expect(done?.blockedReason?.code).toBe('sleep-deadline')
+      expect(adapter.requests).toHaveLength(2)
+      expect(requestText(adapter.requests[0]!)).toContain('900 s left')
+      expect(requestText(adapter.requests[1]!)).toContain('Wrap up now')
+      expect(requestText(adapter.requests[1]!)).toContain('Re-evaluate')
+    } finally { now.mockRestore() }
+  })
+
+  it('freezes, resizes and resumes a real paused run without refunding used time', async () => {
+    const { ctx, agent, adapter } = await harness(['hang', 'hang'])
+    for (const sleepMinutes of [0, 1, 14, 15.5, 1441, 0.5]) {
+      expect(() => ctx.goals.create(agent, { objective: 'Build', sleepMinutes })).toThrow()
+    }
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    try {
+      const start = ctx.goals.create(agent, { objective: 'Build', sleepMinutes: 15 })
+      await waitForRequests(adapter, 1)
+      now.mockReturnValue(1_180_000)
+      const paused = ctx.goals.pause(agent, start)
+      await agent.whenIdle()
+      expect(paused.sleep?.remainingMs).toBe(720_000)
+      now.mockReturnValue(4_500_000)
+      expect(() => ctx.goals.edit(agent, paused, { sleepMinutes: 2 })).toThrow()
+      const resized = ctx.goals.edit(agent, paused, { sleepMinutes: 20 })
+      expect(resized.sleep?.remainingMs).toBe(1_020_000)
+      const resumed = ctx.goals.resume(agent, resized)
+      await waitForRequests(adapter, 2)
+      expect(requestText(adapter.requests[1]!)).toContain('Round: 2/512')
+      expect(requestText(adapter.requests[1]!)).toContain('1020 s left')
+      ctx.goals.clear(agent, resumed)
+      await agent.whenIdle()
+      expect(ctx.goals.get(agent)).toBeUndefined()
+    } finally { now.mockRestore() }
+  })
+})

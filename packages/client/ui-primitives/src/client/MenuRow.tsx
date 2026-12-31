@@ -47,7 +47,7 @@ export function MenuRow({ children, icon, shortcut, current, disabled = false, d
         aria-current={current === true ? 'page' : undefined} onClick={explained ? undefined : button.onClick}>
         {(icon !== undefined || reserveIcon) && <span aria-hidden={decorativeIcon || undefined} className={css.itemIcon}>{icon}</span>}
         <span className={css.itemLabel}>{children}</span>
-        {shortcut !== undefined && <span aria-hidden="true" className={css.shortcut}><ShortcutKeys keys={shortcut.keys} className={css.shortcutKeys} /></span>}
+        {shortcut !== undefined && shortcut.keys.length > 0 && <span aria-hidden="true" className={css.shortcut}><ShortcutKeys keys={shortcut.keys} className={css.shortcutKeys} /></span>}
         {selected && selection === 'check' && <IconCheckOutlineRegular className={css.check} />}
         {button['aria-haspopup'] === 'menu' && <IconChevronRightOutlineRegular aria-hidden="true" className={css.check} />}
       </button>

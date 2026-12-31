@@ -3,6 +3,9 @@ import { onboardingZh, onboardingEn, onboardingJa, onboardingEs, onboardingFr, o
 
 /** English account dictionary. */
 export const en = {
+  confirmLoginTitle: 'Sign in to DeepSeek',
+  confirmLoginDescription: 'The DeepSeek sign-in page will open in your browser. SleepBuddy will connect to the models available to your account. If you already use an API key, your default model will stay the same.',
+  confirmLoginAction: 'Continue',
   modelSignInRequired: 'Model unavailable. Please sign in and try again.',
   sessionExpired: 'You have signed out of your account, please log in again.',
   ...onboardingEn,
@@ -44,6 +47,9 @@ export const en = {
 export type AccountKey = keyof typeof en
 /** Chinese account settings copy. */
 export const zh: Record<AccountKey, string> = {
+  confirmLoginTitle: '登录 DeepSeek 账号',
+  confirmLoginDescription: '将在浏览器中打开 DeepSeek 登录页。登录成功后，SleepBuddy 会自动接入账号可用的模型。如果你已配置 API Key，当前默认模型将保持不变。',
+  confirmLoginAction: '前往登录',
   modelSignInRequired: '当前模型暂不可用，请登录后再试',
   sessionExpired: '登录信息已失效，请重新登录',
   ...onboardingZh,
@@ -84,6 +90,9 @@ export const zh: Record<AccountKey, string> = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
+  confirmLoginTitle: 'DeepSeek にログイン',
+  confirmLoginDescription: 'ブラウザで DeepSeek のログインページを開きます。ログイン後、SleepBuddy はアカウントで利用できるモデルに自動で接続します。API キーが設定済みの場合、既定のモデルは変更されません。',
+  confirmLoginAction: 'ログインに進む',
   ...onboardingJa,
   'modelSignInRequired': 'モデルを利用できません。ログインしてから再試行してください。',
   'sessionExpired': 'アカウントからログアウトしました。もう一度ログインしてください。',
@@ -149,6 +158,9 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
+  confirmLoginTitle: 'Iniciar sesión en DeepSeek',
+  confirmLoginDescription: 'Se abrirá la página de DeepSeek en el navegador. Al iniciar sesión, SleepBuddy conectará los modelos disponibles en tu cuenta. Si ya configuraste una clave de API, se mantendrá tu modelo predeterminado.',
+  confirmLoginAction: 'Continuar',
   modelSignInRequired: 'Modelo no disponible. Por favor inicia sesión y vuelve a intentarlo.',
   sessionExpired: 'Has cerrado sesión en tu cuenta, inicia sesión nuevamente.',
   ...onboardingEs,
@@ -189,6 +201,9 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
+  confirmLoginTitle: 'Connexion à DeepSeek',
+  confirmLoginDescription: 'La page de connexion DeepSeek va s’ouvrir dans votre navigateur. SleepBuddy connectera automatiquement les modèles de votre compte. Si vous avez déjà configuré une clé API, votre modèle par défaut restera inchangé.',
+  confirmLoginAction: 'Continuer',
   modelSignInRequired: 'Modèle indisponible. Veuillez vous connecter et réessayer.',
   sessionExpired: 'Vous vous êtes déconnecté de votre compte, veuillez vous reconnecter.',
   ...onboardingFr,
@@ -229,6 +244,9 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
+  confirmLoginTitle: 'Bei DeepSeek anmelden',
+  confirmLoginDescription: 'Die DeepSeek-Anmeldung öffnet sich im Browser. Danach verbindet SleepBuddy die Modelle deines Kontos automatisch. Wenn du bereits einen API-Schlüssel eingerichtet hast, bleibt dein Standardmodell unverändert.',
+  confirmLoginAction: 'Weiter',
   modelSignInRequired: 'Modell nicht verfügbar. Bitte melden Sie sich an und versuchen Sie es erneut.',
   sessionExpired: 'Sie haben sich von Ihrem Konto abgemeldet. Bitte melden Sie sich erneut an.',
   ...onboardingDe,
@@ -269,6 +287,9 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
+  confirmLoginTitle: 'Войти в DeepSeek',
+  confirmLoginDescription: 'В браузере откроется страница входа в DeepSeek. После входа SleepBuddy подключит доступные вашему аккаунту модели. Если уже настроен ключ API, модель по умолчанию не изменится.',
+  confirmLoginAction: 'Продолжить',
   modelSignInRequired: 'Модель недоступна. Пожалуйста, войдите в систему и повторите попытку.',
   sessionExpired: 'Срок действия входа истек. Пожалуйста, войдите снова.',
   ...onboardingRu,
@@ -309,6 +330,9 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
+  confirmLoginTitle: 'Entrar no DeepSeek',
+  confirmLoginDescription: 'A página de login do DeepSeek será aberta no navegador. Após o login, o SleepBuddy conectará os modelos disponíveis na sua conta. Se você já configurou uma chave de API, o modelo padrão será mantido.',
+  confirmLoginAction: 'Continuar',
   modelSignInRequired: 'Modelo indisponível. Faça login e tente novamente.',
   sessionExpired: 'Você saiu da sua conta, faça login novamente.',
   ...onboardingPt,

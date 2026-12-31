@@ -34,6 +34,7 @@ Every sub-command runs against the current goal of the invoking agent; a bare `/
 | Input | Result |
 |---|---|
 | `/goal` | Shows the current objective, durable phase, round count and cap, process-local activation, and valid next commands; a blocked goal also shows its policy code and explanation |
+| `/sleepbuddy <minutes> <objective>` | Creates a timed goal. Older hosts reject this distinct command without creating an ordinary goal. |
 | `/goal <objective>` | Creates and arms a goal, or replaces a completed goal with a fresh identity |
 | `/goal edit <objective>` | Edits the current objective without changing its phase or activation |
 | `/goal pause` | Pauses an active goal and disarms continuation |

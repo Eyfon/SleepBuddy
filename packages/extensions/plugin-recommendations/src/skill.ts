@@ -50,7 +50,7 @@ type Target =
 /** Classify an official connector against one plugin manager listing, which need not hold it. */
 function connectorTarget(bundles: readonly BundleInfo[], connector: OfficialBundleCatalogEntry): Target | undefined {
   const bundle = bundles.find(item => item.name === connector.packageName)
-  if (bundle?.installed !== true) return { kind: 'install', connector }
+  if (bundle?.installed !== true && bundle?.availability !== 'installation') return { kind: 'install', connector }
   return usable(bundle) ? { kind: 'enable', bundle, connector } : undefined
 }
 

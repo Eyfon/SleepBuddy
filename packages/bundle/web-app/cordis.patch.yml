@@ -290,9 +290,14 @@
 
     - id: ui-theme
       name: '@deepseek-ai/dsh-client-ui-theme'
+      config:
+        preference: system
+        fontSize: 14
 
     - id: locale
       name: '@deepseek-ai/dsh-client-locale'
+      config:
+        preference: zh
 
     - id: shortcuts
       name: '@deepseek-ai/dsh-client-shortcuts'
@@ -390,6 +395,8 @@
 
     - id: ui-settings
       name: '@deepseek-ai/dsh-client-ui-settings'
+      config:
+        enabled: true
 
     - id: ui-settings-general
       name: '@deepseek-ai/dsh-client-ui-settings-general'
@@ -419,6 +426,8 @@
 
     - id: ui-conversation
       name: '@deepseek-ai/dsh-client-ui-conversation'
+      config:
+        busyEnter: steer
 
     - id: ui-approval
       name: '@deepseek-ai/dsh-client-ui-approval'
@@ -428,6 +437,10 @@
 
     - id: ui-chat
       name: '@deepseek-ai/dsh-client-ui-chat'
+      config:
+        transcriptView: compact
+        foldedReplies: final
+        performanceUsage: compact
 
     # Official occupants for the sidebar brand slots and the home whale frame layer.
     - id: ui-brand-official
@@ -465,6 +478,8 @@
     # register into action-cards; its `enabled` field is the Settings switch.
     - id: action-cards
       name: '@deepseek-ai/dsh-action-cards'
+      config:
+        enabled: false
     - id: client-ui-action-cards
       name: '@deepseek-ai/dsh-client-ui-action-cards'
     - id: creation-recommendations
@@ -714,3 +729,16 @@
   disabled: false
   config:
     default: standard
+    selectedDefault: standard
+
+# Shared SleepBuddy Web and Desktop preferences. Profile overrides still win.
+- id: agent-default-model
+  config:
+    provider: deepseek-official
+    model: deepseek-flash
+    reasoningEffort: high
+
+- id: agent-team
+  config:
+    maxTasks: 256
+    defaultEnabled: true

@@ -479,8 +479,10 @@ async function cleanupScaffoldWorld(ctx: Context, workspaceCwd: string, persiste
   const failures: unknown[] = []
   await Promise.resolve(ctx.fiber.dispose()).catch((error: unknown) => failures.push(error))
   await rm(overlayPath, { force: true }).catch((error: unknown) => failures.push(error))
-  await rm(workspaceCwd, { recursive: true, force: true }).catch((error: unknown) => failures.push(error))
-  await rm(persistenceRoot, { recursive: true, force: true }).catch((error: unknown) => failures.push(error))
+  await rm(workspaceCwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    .catch((error: unknown) => failures.push(error))
+  await rm(persistenceRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    .catch((error: unknown) => failures.push(error))
   return failures
 }
 
@@ -586,7 +588,8 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
     persistenceRoot = await mkdtemp(join(tmpdir(), 'dsh-web-e2e-sessions-'))
   } catch (error) {
     const failures: unknown[] = [error]
-    await rm(workspaceCwd, { recursive: true, force: true }).catch((cleanupError: unknown) => failures.push(cleanupError))
+    await rm(workspaceCwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+      .catch((cleanupError: unknown) => failures.push(cleanupError))
     restoreSkillRootEnvironment()
     if (failures.length > 1) throw new AggregateError(failures, 'web scaffold temp-root setup failed')
     throw error

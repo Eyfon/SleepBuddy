@@ -13,13 +13,21 @@
   - button "网页搜索与获取"
   - button "Agent 循环"
   - button "终端"
+  - heading "应用连接" [level=2]
+  - button "飞书"
+  - button "企业微信"
+  - button "钉钉"
+  - button "腾讯会议"
+  - button "Notion"
+  - button "腾讯文档"
+  - button "Linear"
+  - button "连接器"
   - heading "实验性" [level=2]
   - button "语音输入"
   - button "语音朗读"
   - button "自定义插件索引"
   - button "自动授权审查"
   - button "变更请求与工作树"
-  - button "连接器"
   - button "展开其余 9 项"
 - separator "调整插件侧边栏宽度"
 - heading "@fixture/bundle" [level=3]

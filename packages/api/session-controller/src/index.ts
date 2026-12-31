@@ -21,6 +21,7 @@ import { SessionControlController } from './control.ts'
 import { HistoryController } from './history/controller.ts'
 import { StateController } from './state/controller.ts'
 import { WebController } from './web/controller.ts'
+import { readWorkReport, type WorkReportCache } from './work-report.ts'
 import { ApiSessionList } from './list.ts'
 import { SessionSkillCatalog } from './skill-catalog.ts'
 import { SessionMediaReferences } from './media-references.ts'
@@ -39,6 +40,7 @@ import type {
   SessionForkValue,
   SessionListRequest,
   SessionListValue,
+  WorkReportValue,
   SessionEventsPage, SessionPageRequest, SessionEventFrame, SessionObserveEventRequest,
   SessionProjectionFrame, SessionStateRequest, SessionState, SessionWaitRequest, SessionWaitValue,
   SessionPromptRequest,
@@ -119,6 +121,7 @@ export class SessionController extends TypertRemoteService {
   private listState!: ApiSessionList
   private readonly listWorkSliceMs: number
   private readonly searchExpandedLimit: number
+  private readonly reportCache: WorkReportCache = new Map()
   private readonly promotions = new Set<Promise<void>>()
 
   /**
@@ -227,6 +230,16 @@ export class SessionController extends TypertRemoteService {
   async list(_request: SessionListRequest, signal: AbortSignal): Promise<SessionListValue> {
     const items = await this.listState.list(signal)
     return { items: items.filter(item => this.ctx.remoteAccess.allows({ kind: 'session', id: item.sessionId })) }
+  }
+
+  /**
+   * Read the recent work of visible main conversations without opening their Agents.
+   * @param signal - Caller cancellation.
+   * @returns Delivered work and activity timestamps.
+   */
+  @Remote('workReport')
+  workReport(signal: AbortSignal): Promise<WorkReportValue> {
+    return readWorkReport(this.ctx, signal, this.reportCache)
   }
 
   /**

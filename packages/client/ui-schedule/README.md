@@ -9,6 +9,8 @@ English | [中文](README.zh.md)
 
 ## Summary
 
+SleepBuddy adds Work statistics below Automation tasks. The local calendar groups delivered replies and completed goals, counting each goal once across automatic rounds. The Host estimates savings from the task category, response length and successful tools, less estimated reading time. This requires no manual review or additional model calls.
+
 The Automation tasks page and right Sidebar task tab use the same editor for task rules, saved delivery records, deletion, and conversation navigation. Manual creation and target selection use the Host Schedule service; conversation cards, header clocks, and Session row marks retain their existing locations.
 
 ## Table of Contents

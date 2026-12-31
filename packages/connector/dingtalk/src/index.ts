@@ -8,6 +8,8 @@
  */
 
 /* jscpd:ignore-start -- CLI app plugins compose the same Service, registry, and skill-loading imports. */
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
@@ -67,7 +69,9 @@ export const Config: z<Config> = z.object({
  *   this platform, or the skill root cannot be written.
  */
 export function apply(ctx: Context, config: Config): void {
-  const { binDir, skillsDir, releaseUrls, releaseTimeoutMs } = config
+  const local = fileURLToPath(new URL('../offline/win32-x64/', import.meta.url))
+  const bundled = process.platform === 'win32' && process.arch === 'x64' && existsSync(local) ? local : undefined
+  const { binDir = bundled, skillsDir = bundled && join(bundled, 'guides'), releaseUrls, releaseTimeoutMs } = config
   const release = new DwsRelease({ binDir, skillsDir, releaseUrls, releaseTimeoutMs, profile: ctx.get('profileContext') }, ctx.logger)
   const account = ctx.cliAccounts.register<DingtalkAccountState, DingtalkOperationKind, DingtalkPhase, DingtalkCommand, DingtalkTextKey>({
     name,

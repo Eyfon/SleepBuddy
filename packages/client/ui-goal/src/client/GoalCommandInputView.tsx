@@ -31,7 +31,7 @@ export const GoalCommandInputView = memo(function GoalCommandInputView({
         <div className={css.bubble}>
           {renderFactorySlot('conversation.user.text', {
             text: data.text,
-            facts: { commands: GOAL_COMMANDS },
+            facts: { commands: data.timed ? [] : GOAL_COMMANDS },
             interactive: false,
           })}
         </div>

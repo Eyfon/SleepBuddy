@@ -84,16 +84,16 @@ async function checkouts(): Promise<{ local: string; remote: string; hostHome: s
 
 /** The user-global instruction files in a home directory of the execution host, as headings show them. */
 function homeFilesOf(hostHome: string): { dsh: string; agents: string } {
-  return { dsh: join(hostHome, '.dsh', 'AGENTS.md'), agents: join(hostHome, '.agents', 'AGENTS.md') }
+  return { dsh: join(hostHome, '.sleepbuddy', 'AGENTS.md'), agents: join(hostHome, '.sleepbuddy/agents', 'AGENTS.md') }
 }
 
 /**
  * Give this machine the default user-global roots of the execution host's home directory, as when both machines give
- * the user one home path; this machine's files then show as `~/.dsh/AGENTS.md` and `~/.agents/AGENTS.md`.
+ * the user one home path; this machine's files then show as `~/.sleepbuddy/AGENTS.md` and `~/.sleepbuddy/agents/AGENTS.md`.
  */
 function shareHomePath(hostHome: string): void {
-  vi.stubEnv('DSH_HOME', join(hostHome, '.dsh'))
-  vi.stubEnv('DSH_AGENTS_HOME', join(hostHome, '.agents'))
+  vi.stubEnv('DSH_HOME', join(hostHome, '.sleepbuddy'))
+  vi.stubEnv('DSH_AGENTS_HOME', join(hostHome, '.sleepbuddy/agents'))
 }
 
 /**
@@ -395,7 +395,7 @@ describe('workspace instructions of the selected checkout', () => {
       )
       const source = joined[0]?.source
       expect(source?.kind === 'agent-instructions' ? source.changes : []).toContainEqual({
-        action: 'set', scope: `${join(hostHome, '.dsh')}\u0000AGENTS.md`, path: home.dsh, digest: instructionContentSha1('host home rule'),
+        action: 'set', scope: `${join(hostHome, '.sleepbuddy')}\u0000AGENTS.md`, path: home.dsh, digest: instructionContentSha1('host home rule'),
       })
 
       hostSwitch.canSwitch = true
@@ -434,7 +434,7 @@ describe('workspace instructions of the selected checkout', () => {
       const back = await step(ctx, agent)
       const source = back[0]?.source
       expect(source?.kind === 'agent-instructions' ? source.changes : []).toContainEqual({
-        action: 'remove', scope: `${join(hostHome, '.dsh')}\u0000AGENTS.md`, path: home.dsh,
+        action: 'remove', scope: `${join(hostHome, '.sleepbuddy')}\u0000AGENTS.md`, path: home.dsh,
       })
       expect(text(back)).toContain(`Instructions removed: ${home.dsh}\n`)
       expect(text(back)).toContain('Updated instructions from: AGENTS.md\n')
@@ -497,26 +497,26 @@ describe('workspace instructions of the selected checkout', () => {
     const home = homeFilesOf(hostHome)
     const thisMachine = join(hostHome, '..', 'this-machine')
     shareHomePath(hostHome)
-    await write(join(thisMachine, '.dsh', 'AGENTS.md'), 'this machine home rule')
+    await write(join(thisMachine, '.sleepbuddy', 'AGENTS.md'), 'this machine home rule')
     await write(home.dsh, 'host home rule')
     const { ctx, agent } = await setup(local, inProcess, { hostSwitch: single() })
     separateMachines(ctx, hostHome, thisMachine)
     try {
       agent.session.append('workspace-root/change', { cwd: local, host: { id: 'build', cwd: remote } })
       expect(text(await step(ctx, agent))).toContain([
-        'Instructions from: ~/.dsh/AGENTS.md', '', 'this machine home rule', '',
+        'Instructions from: ~/.sleepbuddy/AGENTS.md', '', 'this machine home rule', '',
         `Instructions from: ${home.dsh}`, '', 'host home rule', '',
         'Instructions from: AGENTS.md', '', 'remote checkout rule',
       ].join('\n'))
       expect(await step(ctx, agent)).toEqual([])
 
       // One request updates both files.
-      await write(join(thisMachine, '.dsh', 'AGENTS.md'), 'edited this machine home rule')
+      await write(join(thisMachine, '.sleepbuddy', 'AGENTS.md'), 'edited this machine home rule')
       await write(home.dsh, 'edited host home rule')
       const replaced = 'This file changed after it was loaded. Use the following content instead of the previously loaded instructions from this file.'
       expect(text(await step(ctx, agent))).toBe([
         '<system-reminder>',
-        'Updated instructions from: ~/.dsh/AGENTS.md', '', replaced, '', 'edited this machine home rule', '',
+        'Updated instructions from: ~/.sleepbuddy/AGENTS.md', '', replaced, '', 'edited this machine home rule', '',
         `Updated instructions from: ${home.dsh}`, '', replaced, '', 'edited host home rule',
         '</system-reminder>',
       ].join('\n'))
@@ -524,7 +524,7 @@ describe('workspace instructions of the selected checkout', () => {
       await write(home.dsh, 'host home rule edited again')
       const again = text(await step(ctx, agent))
       expect(again).toContain(`Updated instructions from: ${home.dsh}\n\n`)
-      expect(again).not.toContain('~/.dsh/AGENTS.md')
+      expect(again).not.toContain('~/.sleepbuddy/AGENTS.md')
       expect(await step(ctx, agent)).toEqual([])
     } finally {
       await ctx.fiber.dispose()
@@ -540,14 +540,14 @@ describe('workspace instructions of the selected checkout', () => {
     try {
       agent.session.append('workspace-root/change', { cwd: local, host: { id: 'build', cwd: remote } })
       const first = text(await step(ctx, agent))
-      expect(first).toContain('Instructions from: ~/.dsh/AGENTS.md\n\nshared home rule')
+      expect(first).toContain('Instructions from: ~/.sleepbuddy/AGENTS.md\n\nshared home rule')
       expect(first.split('shared home rule')).toHaveLength(2)
       expect(await step(ctx, agent)).toEqual([])
 
       await write(home.dsh, 'edited shared home rule')
       expect(text(await step(ctx, agent))).toBe([
         '<system-reminder>',
-        'Updated instructions from: ~/.dsh/AGENTS.md',
+        'Updated instructions from: ~/.sleepbuddy/AGENTS.md',
         '',
         'This file changed after it was loaded. Use the following content instead of the previously loaded instructions from this file.',
         '',
@@ -565,14 +565,14 @@ describe('workspace instructions of the selected checkout', () => {
     const home = homeFilesOf(hostHome)
     const thisMachine = join(hostHome, '..', 'this-machine')
     shareHomePath(hostHome)
-    await write(join(thisMachine, '.dsh', 'AGENTS.md'), 'synced home rule')
+    await write(join(thisMachine, '.sleepbuddy', 'AGENTS.md'), 'synced home rule')
     await write(home.dsh, '\nsynced home rule\n')
     const { ctx, agent } = await setup(local, inProcess, { hostSwitch: single() })
     separateMachines(ctx, hostHome, thisMachine)
     try {
       agent.session.append('workspace-root/change', { cwd: local, host: { id: 'build', cwd: remote } })
       const first = text(await step(ctx, agent))
-      expect(first).toContain('Instructions from: ~/.dsh/AGENTS.md\n\nsynced home rule')
+      expect(first).toContain('Instructions from: ~/.sleepbuddy/AGENTS.md\n\nsynced home rule')
       expect(first).not.toContain(home.dsh)
       expect(await step(ctx, agent)).toEqual([])
 
@@ -608,7 +608,7 @@ describe('workspace instructions of the selected checkout', () => {
   it('removes a home file with its execution host, although this machine\'s checkout holds a file at that path', async () => {
     const { remote, hostHome } = await checkouts()
     // This machine works in the directory that is the `.dsh` home root of the execution host.
-    const local = join(hostHome, '.dsh')
+    const local = join(hostHome, '.sleepbuddy')
     await write(join(local, 'AGENTS.md'), 'host home rule')
     const { ctx, agent } = await setup(local, inProcess, { hostSwitch: single() })
     try {
@@ -1591,8 +1591,8 @@ describe('snapshotFileSystem', () => {
 
 describe('execution-host home scopes', () => {
   it('lists the home files of an execution host in the path form of its platform', () => {
-    expect(executionHostHomeFiles('/home/u', 'linux')).toEqual(['/home/u/.dsh/AGENTS.md', '/home/u/.agents/AGENTS.md'])
-    expect(executionHostHomeFiles('C:\\Users\\u', 'win32')).toEqual(['C:\\Users\\u\\.dsh\\AGENTS.md', 'C:\\Users\\u\\.agents\\AGENTS.md'])
+    expect(executionHostHomeFiles('/home/u', 'linux')).toEqual(['/home/u/.sleepbuddy/AGENTS.md', '/home/u/.sleepbuddy/agents/AGENTS.md'])
+    expect(executionHostHomeFiles('C:\\Users\\u', 'win32')).toEqual(['C:\\Users\\u\\.sleepbuddy\\AGENTS.md', 'C:\\Users\\u\\.sleepbuddy\\agents\\AGENTS.md'])
   })
 
   it.each([

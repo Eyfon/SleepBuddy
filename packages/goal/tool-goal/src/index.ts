@@ -306,6 +306,18 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
           'GOAL_TOOL_BLOCK_THRESHOLD',
         )
       }
+      // Reserve one fresh review when an autonomous first pass would finish early.
+      // Do not claim completion or consume another round if the cutoff is near.
+      if (args.action === 'complete' && authority.kind === 'goal-round') {
+        const live = authority.goal
+        if (live.sleep && live.id === ref.id && live.revision === ref.revision
+          && live.phase === 'active' && live.activation === 'armed'
+          && live.roundsStarted === 1 && live.maxGoalRounds > 1
+          && live.updatedAt + live.sleep.remainingMs - Date.now() > Math.max(30_000, live.sleep.minutes * 6000)) {
+          exec.concludeTurn()
+          return Promise.resolve(goalValue(live))
+        }
+      }
       const goal = args.action === 'complete'
         ? ctx.goals.complete(execution.agent, ref)
         : ctx.goals.block(execution.agent, ref, {

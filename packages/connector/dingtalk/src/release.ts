@@ -305,7 +305,7 @@ async function unpackExecutable(data: Buffer, into: string): Promise<void> {
 }
 
 /** Write the multi-mode skills of `dws-skills.zip` and its root `LICENSE` and `NOTICE` into `into`. */
-async function unpackSkills(data: Buffer, into: string): Promise<void> {
+export async function unpackSkills(data: Buffer, into: string): Promise<void> {
   for (const [name, content] of Object.entries(unzipSync(data, { filter: file => SKILL_FILES.test(file.name) }))) {
     if (name.endsWith('/')) continue
     const segments = name.replace(/^multi\//u, '').split('/')

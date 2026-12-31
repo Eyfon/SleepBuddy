@@ -10,6 +10,7 @@ import { ClientSessions } from './sessions/service.ts'
 import type { SessionRemotes } from './sessions/remotes.ts'
 import type {} from '../remote-events.ts'
 
+export type { WorkDelivery, WorkReportValue, WorkSession } from '../types.ts'
 export {
   createSessionControlStream,
   SessionEventStream,

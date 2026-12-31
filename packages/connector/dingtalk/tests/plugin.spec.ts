@@ -14,6 +14,15 @@ import { DINGTALK_PACKAGE } from '../src/presentation.ts'
 import { DWS_RELEASE, executableFileName } from '../src/release.ts'
 import { closeHost, createHost, type DingtalkHost, type ScriptedSubprocess } from './harness.ts'
 
+// Exercise the standalone package's download fallback even after a Windows distribution build.
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...actual,
+    existsSync: (path: import('node:fs').PathLike) => !/[\\/]offline[\\/]win32-x64[\\/]?$/u.test(String(path)) && actual.existsSync(path),
+  }
+})
+
 /** `binDir` and `skillsDir` download nothing, so the release prefix is never requested. */
 const CONFIG = { releaseUrls: ['https://releases.invalid/download'], releaseTimeoutMs: 5_000 }
 

@@ -112,7 +112,7 @@ describe.skipIf(MODE === 'record')('web e2e: DeepSeek account sign-in in a plain
     const overlay = join(root, 'account-login.overlay.yml')
     await writeFile(overlay, (await readFile(OVERLAY_TEMPLATE, 'utf8')).replaceAll('{{origin}}', platform.origin))
     scaffold = await launchWebScaffold({ extraOverlayPath: overlay })
-    browser = await chromium.launch()
+    browser = await chromium.launch(process.env.SB_CHROME ? { executablePath: process.env.SB_CHROME } : {})
   })
 
   afterAll(async () => {
@@ -129,11 +129,24 @@ describe.skipIf(MODE === 'record')('web e2e: DeepSeek account sign-in in a plain
     const console = watchConsole(page)
     onTestFailed(() => saveFailureShot(page, 'web-e2e-account-login'))
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
-    const menu = page.getByRole('button', { name: 'Account menu', exact: true })
+    const menu = page.getByRole('button', { name: /^(Account menu|账号菜单)$/ })
     await menu.click()
+    const signIn = page.getByRole('menuitem', { name: /^(Sign in|登录)$/ })
+    const confirmation = page.getByRole('dialog', { name: /^(Sign in to DeepSeek|登录 DeepSeek 账号)$/ })
+    await signIn.click()
+    await confirmation.waitFor()
+    expect(platform.inits).toHaveLength(0)
+    expect(context.pages()).toHaveLength(1)
+    await confirmation.getByRole('button', { name: /^(Cancel|取消)$/ }).click()
+    await confirmation.waitFor({ state: 'hidden' })
+    expect(platform.inits).toHaveLength(0)
+    expect(context.pages()).toHaveLength(1)
+    await menu.click()
+    await signIn.click()
+    await confirmation.waitFor()
     const tab = context.waitForEvent('page')
     const callback = context.waitForEvent('request', request => new URL(request.url()).pathname === '/oauth/callback')
-    await page.getByRole('menuitem', { name: 'Sign in', exact: true }).click()
+    await confirmation.getByRole('button', { name: /^(Continue|前往登录)$/ }).click()
     const authorization = await tab
     expect((await (await callback).allHeaders())['sec-fetch-site']).toBe('cross-site')
     await authorization.waitForURL(url => url.pathname === '/dsh/authorized', { timeout: 30_000 })
@@ -154,7 +167,7 @@ describe.skipIf(MODE === 'record')('web e2e: DeepSeek account sign-in in a plain
     const capture = async (stage: string): Promise<void> => {
       await expect.poll(platform.notificationLists).toBe(expectedLists)
       const sidebar = menu.locator('[data-avatar-status]')
-      const account = page.getByRole('region', { name: 'Account', exact: true })
+      const account = page.getByRole('region', { name: /^(Account|账号与余额)$/ })
       const mounted = await account.count() > 0
       const settingsStatus = mounted
         ? await account.locator('[data-avatar-status]').getAttribute('data-avatar-status') : 'unmounted'
@@ -165,19 +178,19 @@ describe.skipIf(MODE === 'record')('web e2e: DeepSeek account sign-in in a plain
     await capture('Initial load')
     await menu.click()
     expectedLists++
-    await page.getByRole('menuitem', { name: 'Settings', exact: true }).click()
-    const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
-    const account = settings.getByRole('region', { name: 'Account', exact: true })
+    await page.getByRole('menuitem', { name: /^(Settings|设置)$/ }).click()
+    const settings = page.getByRole('dialog', { name: /^(Settings|设置)$/ })
+    const account = settings.getByRole('region', { name: /^(Account|账号与余额)$/ })
     await expect.poll(platform.avatarRequests).toBe(2)
     await account.locator('[data-avatar-status="failed"]').waitFor()
     expect(await menu.locator('img').count()).toBe(0)
     expect(await account.locator('img').count()).toBe(0)
     await capture('First Settings entry')
-    await settings.getByRole('button', { name: 'Close', exact: true }).click()
+    await settings.getByRole('button', { name: /^(Close|关闭)$/ }).click()
     await settings.waitFor({ state: 'detached' })
     await menu.click()
     expectedLists++
-    await page.getByRole('menuitem', { name: 'Settings', exact: true }).click()
+    await page.getByRole('menuitem', { name: /^(Settings|设置)$/ }).click()
     await expect.poll(() => menu.locator('img').count()).toBe(1)
     await expect.poll(() => account.locator('img').count()).toBe(1)
     for (const image of [menu.locator('img'), account.locator('img')]) {
@@ -186,11 +199,11 @@ describe.skipIf(MODE === 'record')('web e2e: DeepSeek account sign-in in a plain
       expect(await image.getAttribute('src')).toBe(`${platform.origin}/avatar.svg`)
     }
     await capture('Second Settings entry')
-    await settings.getByRole('button', { name: 'Close', exact: true }).click()
+    await settings.getByRole('button', { name: /^(Close|关闭)$/ }).click()
     await settings.waitFor({ state: 'detached' })
     await menu.click()
     expectedLists++
-    await page.getByRole('menuitem', { name: 'Settings', exact: true }).click()
+    await page.getByRole('menuitem', { name: /^(Settings|设置)$/ }).click()
     await account.waitFor()
     expect(await menu.locator('img').count()).toBe(1)
     expect(await account.locator('img').count()).toBe(1)
@@ -202,11 +215,11 @@ describe.skipIf(MODE === 'record')('web e2e: DeepSeek account sign-in in a plain
     expect(await menu.locator('img').count()).toBe(0)
     expect(await account.locator('img').count()).toBe(0)
     await capture('Rendered image failure')
-    await settings.getByRole('button', { name: 'Close', exact: true }).click()
+    await settings.getByRole('button', { name: /^(Close|关闭)$/ }).click()
     await settings.waitFor({ state: 'detached' })
     await menu.click()
     expectedLists++
-    await page.getByRole('menuitem', { name: 'Settings', exact: true }).click()
+    await page.getByRole('menuitem', { name: /^(Settings|设置)$/ }).click()
     await expect.poll(() => menu.locator('img').count()).toBe(1)
     await expect.poll(() => account.locator('img').count()).toBe(1)
     await capture('Settings entry after rendered failure')

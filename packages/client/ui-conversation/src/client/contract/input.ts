@@ -21,6 +21,17 @@ export type {
   PickOutcome, SubmitAttachment, SubmitOutcome,
 } from '@deepseek-ai/dsh-client-input-trigger/client'
 
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    /**
+     * Select an explicitly armed, session-scoped delivery for a serialized plain draft.
+     * @param sessionId - retained recipient of this composer submission.
+     * @mode bail
+     */
+    'conversation/next-delivery'(sessionId: import('@deepseek-ai/dsh-session/types').SessionId): Pick<CommandClaim, 'submit'> | undefined
+  }
+}
+
 /** Command serialization result for one ordered attachment draft. */
 export interface DraftAttachmentSerializationResult {
   readonly attachments: readonly SubmitAttachment[]

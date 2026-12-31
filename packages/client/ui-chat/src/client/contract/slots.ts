@@ -420,6 +420,13 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   }
 
   interface SlotFactoryMap {
+    /** Compact file entry using the originating session's preview action. */
+    'conversation.chat.reply.file': {
+      scope: 'session'
+      props: { file: { path: string; line?: number } }
+      locale: 'chat'
+      inject: Pick<ChatViewInjected, 'openFile'>
+    }
     /** Prepared user text, attachments, and references inside a caller-owned message row. */
     'conversation.chat.user.content': {
       scope: 'session'

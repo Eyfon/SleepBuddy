@@ -638,6 +638,21 @@ describe('goal tool state transitions', () => {
     expect(ctx.goals.get(root.agent)).toMatchObject({ phase: 'paused', activation: 'disarmed' })
   })
 
+  it('reserves a fresh quality pass before accepting early timed completion', async () => {
+    const { ctx, root } = await harness()
+    const created = ctx.goals.create(root.agent, { objective: 'Verify the final result', sleepMinutes: 60 })
+    const action = { goal_id: created.id, revision: created.revision, action: 'complete' }
+    const first = openTurn(root, { kind: 'goal', goalId: created.id, revision: 1, round: 1 })
+    const review = await execute(ctx, 'update_goal', action, root.agent)
+    expect(review.concludesTurn).toBe(true)
+    expect(resultGoal(review)).toMatchObject({ phase: 'active' })
+    closeTurn(root, first)
+    openTurn(root, { kind: 'goal', goalId: created.id, revision: 1, round: 2 })
+    const done = await execute(ctx, 'update_goal', action, root.agent)
+    expect(resultGoal(done)).toMatchObject({ phase: 'complete' })
+    expect(done.additionalContexts).toHaveLength(1)
+  })
+
   it('injects one wrap-up instruction for an autonomous completion but leaves a human pause interactive', async () => {
     const { ctx, root } = await harness()
     const humanTurn = openTurn(root, { kind: 'user' })

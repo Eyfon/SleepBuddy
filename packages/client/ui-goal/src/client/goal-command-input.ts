@@ -6,12 +6,14 @@ import type {
 
 /** The command name whose runs this projection owns. */
 export const GOAL_COMMAND = 'goal'
+export const SLEEP_COMMAND = 'sleepbuddy'
 
 /** Goal-owned human command input projected independently of model messages. */
 export interface GoalCommandInputData {
   readonly commandId: CommandId
   readonly text: string
   readonly time: number
+  readonly timed?: true
 }
 
 declare module '@deepseek-ai/dsh-client-ui-chat/client' {
@@ -31,14 +33,19 @@ interface GoalCommandInputState extends GoalCommandInputData {
  * @returns command text with trailing parser whitespace removed.
  */
 export function goalCommandText(event: SessionEvent<'command/run'>): string {
-  return `/${event.data.name}${(event.data.args ?? '').trimEnd()}`
+  const args = event.data.args ?? ''
+  const timed = event.data.name === SLEEP_COMMAND
+    ? /^\s*\d+\s+([\s\S]+)$/u.exec(args)
+    : /^\s*--sleep=\d+\s+([\s\S]+)$/u.exec(args)
+  if (timed) return (timed[1] ?? '').trimEnd()
+  return `/${event.data.name}${args.trimEnd()}`
 }
 
 /** Goal-owned command input projection; the generic command Definition retains the result row. */
 export const goalCommandInputDefinition: ConversationNodeDefinition<GoalCommandInputState> = {
   kind: 'goal-command-input',
   target: 'chat',
-  match: event => event.type === 'command/run' && event.data.name === GOAL_COMMAND
+  match: event => event.type === 'command/run' && (event.data.name === GOAL_COMMAND || event.data.name === SLEEP_COMMAND)
     ? { id: String(event.data.commandId), role: 'start' }
     : null,
   start: (_context, match) => {
@@ -50,6 +57,8 @@ export const goalCommandInputDefinition: ConversationNodeDefinition<GoalCommandI
       seq: match.event.seq,
       time: match.event.time,
       text: goalCommandText(match.event),
+      ...match.event.data.name === SLEEP_COMMAND || /^\s*--sleep=\d+\s+\S/u.test(match.event.data.args ?? '')
+        ? { timed: true as const } : {},
     }
   },
   update: context => context.state,
@@ -66,6 +75,7 @@ export const goalCommandInputDefinition: ConversationNodeDefinition<GoalCommandI
       data: {
         commandId: context.state.commandId,
         text: context.state.text,
+        ...context.state.timed ? { timed: true as const } : {},
         time: context.state.time,
       },
     }

@@ -93,6 +93,15 @@ describe('goal command input projection', () => {
     expect(node(doneOnly, 'command')?.data).toMatchObject({ name: null, args: null })
   })
 
+  it('keeps the timer command and minute argument out of the task bubble, including older entries', () => {
+    for (const [name, prefix] of [['sleepbuddy', ' 15 '], ['goal', ' --sleep=15 ']] as const) {
+      const run = entry(1, 'command/run', {
+        commandId: 'command-goal', name, args: prefix + '产品调研\n列清单', source: { kind: 'user' },
+      })
+      expect(node(snapshot([run]), 'command-input')).toMatchObject({ data: { timed: true, text: '产品调研\n列清单' } })
+    }
+  })
+
   it('ignores other commands and preserves internal multiline arguments', () => {
     const plan = entry(1, 'command/run', {
       commandId: 'command-plan', name: 'plan', args: '', source: { kind: 'user' },

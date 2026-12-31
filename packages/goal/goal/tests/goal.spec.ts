@@ -132,6 +132,62 @@ function appendRound(session: SessionInterface, ref: GoalRef, round: number): vo
 }
 
 describe('GoalService creation and replay', () => {
+  it('uses one ceiling for all presets and custom durations independently of ordinary goals', async () => {
+    const { ctx, agent } = await harness()
+    const ordinary = ctx.goals.create(agent, { objective: 'Regular work' })
+    expect(ordinary.maxGoalRounds).toBe(256)
+    ctx.goals.clear(agent, ordinary)
+    let goal = ctx.goals.create(agent, { objective: 'Budget test', sleepMinutes: 15 })
+    expect(goal.maxGoalRounds).toBe(512)
+    for (const sleepMinutes of [20, 30, 45, 60, 90, 120, 135, 180, 240, 360, 480, 600, 720, 1080, 1440, 15]) {
+      goal = ctx.goals.edit(agent, goal, { sleepMinutes })
+      expect(goal.maxGoalRounds).toBe(512)
+    }
+  })
+
+  it('prevents oversized timed overrides on both create and edit without changing regular goals', async () => {
+    const { ctx, agent } = await harness()
+    const ordinary = ctx.goals.create(agent, { objective: 'Independent', maxGoalRounds: 800 })
+    expect(ordinary.maxGoalRounds).toBe(800)
+    ctx.goals.clear(agent, ordinary)
+    const goal = ctx.goals.create(agent, { objective: 'Day', sleepMinutes: 1440, maxGoalRounds: 800 })
+    expect(goal.maxGoalRounds).toBe(512)
+    expect(() => ctx.goals.edit(agent, goal, { maxGoalRounds: Infinity })).toThrow('positive safe integer')
+    expect(ctx.goals.edit(agent, goal, { maxGoalRounds: 9999, sleepMinutes: 15 }).maxGoalRounds).toBe(512)
+  })
+
+  it('admits round 257 of an eight-hour timed goal and replays duration changes without resetting counters', async () => {
+    const { ctx, agent, session } = await harness()
+    let goal = ctx.goals.create(agent, { objective: 'Overnight review', sleepMinutes: 480 })
+    expect(goal.maxGoalRounds).toBe(512)
+    for (let round = 1; round <= 257; ++round) appendRound(session, goal, round)
+    expect(ctx.goals.get(agent)).toMatchObject({ roundsStarted: 257, phase: 'active' })
+    goal = ctx.goals.pause(agent, goal)
+    goal = ctx.goals.edit(agent, goal, { sleepMinutes: 15 })
+    expect(goal).toMatchObject({ roundsStarted: 257, maxGoalRounds: 512, phase: 'paused', sleep: { minutes: 15 } })
+    goal = ctx.goals.edit(agent, goal, { sleepMinutes: 1440 })
+    expect(goal.maxGoalRounds).toBe(512)
+    goal = ctx.goals.resume(agent, goal)
+    appendRound(session, goal, 258)
+    expect(foldGoal(session.snapshotEvents())).toMatchObject({ goal: { maxGoalRounds: 512 }, roundsStarted: 258 })
+  })
+
+  it('keeps a manually chosen lower cap through pauses and resizes', async () => {
+    const { ctx, agent, session } = await harness({ defaultMaxGoalRounds: 17 })
+    let goal = ctx.goals.create(agent, { objective: 'Short review', sleepMinutes: 15 })
+    expect(goal.maxGoalRounds).toBe(512)
+    goal = ctx.goals.edit(agent, goal, { sleepMinutes: 30 })
+    expect(goal.maxGoalRounds).toBe(512)
+    goal = ctx.goals.edit(agent, goal, { maxGoalRounds: 7 })
+    goal = ctx.goals.pause(agent, goal)
+    goal = ctx.goals.edit(agent, goal, { sleepMinutes: 480 })
+    expect(ctx.goals.resume(agent, goal).maxGoalRounds).toBe(7)
+    expect(foldGoal(session.snapshotEvents())).toMatchObject({ goal: { sleep: { fixedRounds: true }, maxGoalRounds: 7 } })
+    ctx.goals.clear(agent, ctx.goals.get(agent)!)
+    goal = ctx.goals.create(agent, { objective: 'Bounded review', sleepMinutes: 15, maxGoalRounds: 2 })
+    expect(ctx.goals.edit(agent, goal, { sleepMinutes: 90 }).maxGoalRounds).toBe(2)
+  })
+
   it('does not activate without the required projection registry', async () => {
     const ctx = new Context()
     await ctx.plugin(AgentRegistry)
@@ -613,6 +669,50 @@ describe('goal replay validation', () => {
       ...overrides,
     }
   }
+
+  it('replays and pauses a legacy short task but only accepts new durations from 15 minutes', async () => {
+    const { ctx, agent, session } = await harness()
+    const base = snapshotChange()
+    const sleep = { minutes: 1, remainingMs: 60_000 }
+    const now = Date.now()
+    session.append('goal/change', { ...base, createdAt: now, updatedAt: now, goal: { ...base.goal, sleep } })
+    const paused = ctx.goals.pause(agent, ctx.goals.get(agent)!)
+    expect(paused.sleep?.minutes).toBe(1)
+    expect(() => ctx.goals.edit(agent, paused, { sleepMinutes: 14 })).toThrow('15 到 1440')
+    expect(ctx.goals.edit(agent, paused, { sleepMinutes: 15 }).sleep?.minutes).toBe(15)
+    expect(foldGoal(session.snapshotEvents()).goal?.sleep?.minutes).toBe(15)
+  })
+
+  it('enforces the live ceiling without rewriting historical sleep events', async () => {
+    const { ctx, agent, session } = await harness()
+    const base = snapshotChange()
+    const sleep = { minutes: 1440, remainingMs: 1440 * 60_000 }
+    const now = Date.now()
+    session.append('goal/change', {
+      ...base, createdAt: now, updatedAt: now, goal: { ...base.goal, maxGoalRounds: 6144, sleep },
+    })
+    const legacy = ctx.goals.get(agent)!
+    expect(legacy.maxGoalRounds).toBe(512)
+    const paused = ctx.goals.pause(agent, legacy)
+    expect(ctx.goals.resume(agent, paused).maxGoalRounds).toBe(512)
+    expect(foldGoal(session.snapshotEvents()).goal?.maxGoalRounds).toBe(6144)
+  })
+
+  it('keeps the saved allowance of a legacy timed task until its duration is selected again', async () => {
+    const { ctx, agent, session } = await harness()
+    const base = snapshotChange()
+    const sleep = { minutes: 480, remainingMs: 480 * 60_000 }
+    const now = Date.now()
+    session.append('goal/change', {
+      ...base, createdAt: now, updatedAt: now, goal: { ...base.goal, maxGoalRounds: 256, sleep },
+    })
+    const legacy = ctx.goals.get(agent)!
+    expect(legacy.maxGoalRounds).toBe(256)
+    expect(ctx.goals.edit(agent, legacy, { sleepMinutes: 480 }).maxGoalRounds).toBe(512)
+    expect(foldGoal(session.snapshotEvents()).goal?.maxGoalRounds).toBe(512)
+    expect(() => decodeGoalChange({ ...base, goal: { ...base.goal, sleep: { ...sleep, fixedRounds: false } } }))
+      .toThrow('invalid sleep budget')
+  })
 
   function appendChange(session: Session, change: GoalChangeMeta): void {
     session.append('goal/change', change)

@@ -62,16 +62,21 @@ describe('docked composer seat styles', () => {
   })
 })
 
-describe('composer statistics row styles', () => {
-  it('reserves one reading row in the docked composer only', () => {
-    expect(rule(inputBarCss, '.root:not(.hero) > .dock'))
-      .toContain('min-height: calc(22px + var(--dsh-content-font-delta-secondary, 0px))')
-    expect(rule(inputBarCss, '.hero .dock:empty')).toMatch(/display:\s*none;/)
+describe('composer footer and inline context meter', () => {
+  it('keeps bottom clearance without reserving an empty statistics row', () => {
+    expect(rule(inputBarCss, '.root')).toContain('padding: 0 var(--dsh-composer-side-clearance) 20px;')
+    expect(rule(inputBarCss, '.hero')).toContain('padding: 0 var(--dsh-composer-side-clearance);')
+    expect(rule(inputBarCss, '.dock:empty')).toMatch(/display:\s*none;/)
+    expect(rule(inputBarCss, '.dock')).not.toContain('min-height:')
   })
 
-  it('sizes the reservation to one reading: a 20px secondary line plus 1px block padding', () => {
+  it('keeps the context ring centered in a square target beside the model', () => {
     const trigger = rule(contextMeterCss, '.trigger')
     expect(trigger).toContain('line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px))')
-    expect(trigger).toMatch(/padding:\s*1px 8px;/)
+    expect(trigger).toMatch(/width:\s*28px;/)
+    expect(trigger).toMatch(/height:\s*28px;/)
+    expect(trigger).toMatch(/padding:\s*0;/)
+    expect(trigger).toContain('align-items: center;')
+    expect(trigger).toContain('justify-content: center;')
   })
 })

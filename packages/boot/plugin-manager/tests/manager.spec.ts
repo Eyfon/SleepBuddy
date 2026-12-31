@@ -15,7 +15,7 @@ import {
   reconcileProfilePatches, PluginPackages, readPluginMeta, getDshRuntimeVersion,
   type ProfileContext, type RuntimeResolution,
 } from '@deepseek-ai/dsh-app-boot'
-import { OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG } from '@deepseek-ai/dsh-official-bundles'
+import { OPTIONAL_BUNDLES, OFFICIAL_CONNECTOR_CATALOG, OFFICIAL_ON_DEMAND_CATALOG } from '@deepseek-ai/dsh-official-bundles'
 import PluginManager, { type Config, type PluginChange, type PluginInstallLogChunk, type PluginInstallProgress, type PluginInstallRequestId } from '../src/index.ts'
 import type { PluginEntryId, PluginOperation } from '../src/types.ts'
 import Hmr from '@deepseek-ai/dsh-hmr'
@@ -2806,4 +2806,19 @@ it('expands a cited installed bundle into model context before the step', async 
     profileDir: dir,
     patchPath: join(dir, 'cordis.patch.yml'),
   })
+})
+
+it.each([...OFFICIAL_ON_DEMAND_CATALOG, ...OFFICIAL_CONNECTOR_CATALOG])('toggles bundled $packageName with no profile install or download', async ({ packageName }) => {
+  const { manager, profile, bundle, dir } = await fixture()
+  bundle(packageName, [{ id: 'sleepbuddy-agent', name: './plugin.mjs', config: { service: 'agentProbe' } }], profile.home)
+  writeFileSync(profile.installAnchor, JSON.stringify({ name: 'installation', dependencies: { [packageName]: '1.0.0' } }))
+  const pnpm = vi.spyOn(operations, 'runProfilePnpm')
+  onTestFinished(() => { pnpm.mockRestore() })
+  const row = (await manager.listBundles()).find(item => item.name === packageName)
+  expect(row).toMatchObject({ availability: 'installation', enabled: false, official: true, optional: OFFICIAL_ON_DEMAND_CATALOG.some(entry => entry.packageName === packageName), removable: false })
+  expect(row).not.toHaveProperty('installTarget')
+  expect(await manager.setBundleEnabled(packageName, true)).toMatchObject({ application: 'applied' })
+  expect(await manager.setBundleEnabled(packageName, false)).toMatchObject({ application: 'applied' })
+  expect(readProfileManifest('test', dir).dependencies?.[packageName]).toBeUndefined()
+  expect(pnpm).not.toHaveBeenCalled()
 })

@@ -2,7 +2,7 @@
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { TaskDock } from '../src/client/TaskDock.tsx'
+import { TaskDock, TaskSummaryAction } from '../src/client/TaskDock.tsx'
 import { en } from '../src/client/locales.ts'
 import type { TimelineKey } from '../src/client/locales.ts'
 import { createViewStore } from '../src/client/store.ts'
@@ -97,6 +97,26 @@ function props(
   } as ComponentProps<typeof TaskDock>
 }
 describe('the composer task strip', () => {
+  it('offers one checklist action for the active plan while it runs and after it finishes', () => {
+    const shown = render(<TaskSummaryAction {...props({ ...view, activeTreeId: null })} />)
+    expect(shown.container.firstChild).toBeNull()
+    shown.rerender(<TaskSummaryAction {...props()} />)
+    const live = screen.getByRole('button', { name: 'Checklist' })
+    expect(live.getAttribute('title')).toBe('Prepare the release · 62.50%')
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    fireEvent.click(live)
+    expect(toggleSidebar).toHaveBeenCalledWith(false)
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ tab: 'tasks', tree: tree.id }))
+    const completed = {
+      ...view,
+      trees: [treeSchema.parse({ ...tree, tasks: tree.tasks.map(task => ({ ...task, status: 'done' })) })],
+    }
+    shown.rerender(<TaskSummaryAction {...props(completed)} />)
+    const action = screen.getByRole('button', { name: 'Checklist' })
+    expect(action.getAttribute('title')).toBe('Prepare the release')
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText('Prepare the release')).toBeNull()
+  })
   it('uses the default progress display for a new plan while settings load', () => {
     const loading = props({ ...view, trees: [{ ...tree, tasks: [] }] })
     render(<TaskDock {...loading} useSettings={select => select({

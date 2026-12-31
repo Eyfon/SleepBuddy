@@ -4,7 +4,6 @@
     - button "General"
     - button "Models"
     - button "Agent presets"
-    - button "Remote connection"
   - button "Open configuration file"
   - button "Close"
   - heading "General" [level=2]
@@ -26,28 +25,22 @@
     - text: Default session permission Choose the default permission mode for new sessions
     - button "Workspace Write"
     - text: Work details Choose how much detail to show for tool calls
-    - button "Detailed"
+    - button "Compact"
     - text: When to Collapse Work Details Choose when to automatically collapse work details
     - button "On completion"
     - text: Replies After Collapse Choose which assistant replies stay visible when work details collapse
-    - button "All replies"
+    - button "Final answer only"
     - text: Show coding view Shows trajectory, code diffs, and all Agent presets
     - switch "Show coding view"
     - text: Performance & usage Choose how much performance and usage information to show
-    - button "Detailed"
+    - button "Compact"
   - region "Interaction and shortcuts":
     - heading "Interaction and shortcuts" [level=3]
     - text: Send behavior while busy What Enter and the Send button do while the agent is running; Cmd/Ctrl+Enter uses the other behavior
-    - button "Queue"
+    - button "Steer"
     - text: Keyboard shortcuts
     - paragraph: View and edit available shortcuts and input actions
     - button "Edit shortcuts"
-  - region "Data management":
-    - heading "Data management" [level=3]
-    - text: Upload session log when using the official model API Help improve DeepSeek models and products.
-    - switch "Upload session log when using the official model API"
-    - text: Import DeepSeek chats Import your chats from your DeepSeek account or from a ZIP export of the DeepSeek website, and continue them in DeepSeek Harness.
-    - button "Import"
   - region "Version and updates":
     - heading "Version and updates" [level=3]
     - text: "Current version: {{version}}"

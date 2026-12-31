@@ -1,4 +1,4 @@
-/* Context-occupancy control below the composer plus its click-open breakdown
+/* Context-occupancy control beside the model plus its click-open breakdown
    panel (menu surface: elevation-prominent). */
 
 .root {
@@ -9,9 +9,12 @@
 .trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  box-sizing: border-box;
   flex: none;
-  padding: 1px 8px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: none;
   border-radius: var(--dsw-radius-sm);
   background: transparent;
@@ -39,13 +42,13 @@
 
 .track {
   fill: none;
-  stroke: var(--dsw-alias-border-l3);
+  stroke: color-mix(in srgb, var(--dsw-alias-label-secondary) 38%, transparent);
   stroke-width: 2;
 }
 
 .fill {
   fill: none;
-  stroke: var(--dsw-alias-label-tertiary);
+  stroke: var(--dsw-alias-label-primary);
   stroke-width: 2;
   stroke-linecap: round;
 }
@@ -54,7 +57,7 @@
   position: fixed;
   z-index: 1100;
   box-sizing: border-box;
-  width: min(264px, calc(100vw - 24px));
+  width: min(292px, calc(100vw - 24px));
   padding: 12px;
   border: 0;
   border-radius: var(--dsw-radius-lg);
@@ -76,13 +79,21 @@
      keeps a card in a `display: contents` portal on a sticky trigger that moves
      while the transcript grows only when position-area places it; anchor()
      insets, with or without fallbacks, leave it behind. */
-  position-area: top span-right;
-  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 8px 0;
+  position-area: top span-all;
+  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 8px;
   align-self: end;
-  justify-self: start;
+  justify-self: anchor-center;
   position-try-fallbacks: --dsh-context-window, flip-block, --dsh-context-window flip-block, --dsh-context-tall, --dsh-context-viewport;
   height: fit-content;
   min-height: 0;
+}
+
+.stats:not(:empty) {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .header {

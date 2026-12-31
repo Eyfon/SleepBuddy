@@ -10,6 +10,8 @@ Desktop and Web interactions follow the [product analytics policy](../../client/
 
 ## Summary
 
+SleepBuddy requests `session/workReport` on demand. The Host scans authorized main conversations in batches, excludes inherited events and child agents, and reuses revision-checked summaries. The Host infers categories and time savings from requests, visible replies and tool outcomes. Reports omit message bodies and task titles. Live Share readers have no access.
+
 `@deepseek-ai/dsh-api-session-controller` owns the Host `ctx.sessionController` service and the generated Client `session` and `skills` Remote namespaces. It serves Session lifecycle and history, human background-job kill, and user-invocable skill discovery. Use it through API Gateway when a Client needs operations addressed by a Session. For Agent-scoped file references, use [`dsh-file-reference`](../../context/file-reference/README.md).
 
 ## Table of Contents

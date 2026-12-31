@@ -426,6 +426,9 @@ importers:
       '@deepseek-ai/dsh-cua-mcp':
         specifier: workspace:*
         version: link:../../packages/computer-use/cua-mcp
+      '@deepseek-ai/dsh-dingtalk':
+        specifier: workspace:*
+        version: link:../../packages/connector/dingtalk
       '@deepseek-ai/dsh-experimental-auto-review':
         specifier: workspace:*
         version: link:../../packages/experimental/auto-review
@@ -462,6 +465,9 @@ importers:
       '@deepseek-ai/dsh-experimental-voice-input-bundle':
         specifier: workspace:*
         version: link:../../packages/experimental/voice-input-bundle
+      '@deepseek-ai/dsh-feishu':
+        specifier: workspace:*
+        version: link:../../packages/connector/feishu
       '@deepseek-ai/dsh-fs-local':
         specifier: workspace:*
         version: link:../../packages/fs/fs-local
@@ -492,12 +498,18 @@ importers:
       '@deepseek-ai/dsh-launch-environment':
         specifier: workspace:*
         version: link:../../packages/util/launch-environment
+      '@deepseek-ai/dsh-linear':
+        specifier: workspace:*
+        version: link:../../packages/connector/linear
       '@deepseek-ai/dsh-mcp-client':
         specifier: workspace:*
         version: link:../../packages/mcp/mcp-client
       '@deepseek-ai/dsh-mcp-resources':
         specifier: workspace:*
         version: link:../../packages/mcp/mcp-resources
+      '@deepseek-ai/dsh-notion':
+        specifier: workspace:*
+        version: link:../../packages/connector/notion
       '@deepseek-ai/dsh-office-frame-forwarding-bundle':
         specifier: workspace:*
         version: link:../../packages/experimental/office-frame-forwarding-bundle
@@ -558,6 +570,18 @@ importers:
       '@deepseek-ai/dsh-skill-office':
         specifier: workspace:*
         version: link:../../packages/skill/skill-office
+      '@deepseek-ai/dsh-subagent-claude-code':
+        specifier: workspace:*
+        version: link:../../packages/subagent/subagent-claude-code
+      '@deepseek-ai/dsh-subagent-codex':
+        specifier: workspace:*
+        version: link:../../packages/subagent/subagent-codex
+      '@deepseek-ai/dsh-tencent-docs':
+        specifier: workspace:*
+        version: link:../../packages/connector/tencent-docs
+      '@deepseek-ai/dsh-tencent-meeting':
+        specifier: workspace:*
+        version: link:../../packages/connector/tencent-meeting
       '@deepseek-ai/dsh-terminal':
         specifier: workspace:*
         version: link:../../packages/terminal/terminal
@@ -636,6 +660,9 @@ importers:
       '@deepseek-ai/dsh-web-app':
         specifier: workspace:*
         version: link:../../packages/bundle/web-app
+      '@deepseek-ai/dsh-wecom':
+        specifier: workspace:*
+        version: link:../../packages/connector/wecom
       '@deepseek-ai/schemastery':
         specifier: link:../../vendor/schemastery
         version: link:../../vendor/schemastery
@@ -15064,6 +15091,9 @@ importers:
       '@deepseek-ai/dsh-experimental-client-ui-cot-translation':
         specifier: workspace:*
         version: link:../client-ui-cot-translation
+      '@deepseek-ai/dsh-experimental-client-ui-forge':
+        specifier: workspace:*
+        version: link:../client-ui-forge
       '@deepseek-ai/dsh-fs':
         specifier: workspace:*
         version: link:../../fs/fs

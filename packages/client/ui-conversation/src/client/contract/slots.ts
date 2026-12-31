@@ -340,6 +340,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
      * because the docked composer contains them.
      */
     'conversation.input.dock': { kind: 'list'; scope: 'session'; owner: InputZone }
+    /** Optional controls for the sleep timer and result card in the current conversation. */
+    'conversation.input.summaryActions': { kind: 'list'; scope: 'session'; inline: true }
     /**
      * Floating entries rendered inside the resident composer card; fixed overlays must portal to
      * the document body because the docked composer contains them.
@@ -362,6 +364,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
      * because the docked composer contains them.
      */
     'conversation.composer.dock': { kind: 'list'; scope: 'session' }
+    /** Inline statistics mounted only while the context panel is open. */
+    'conversation.input.contextStats': { kind: 'list'; scope: 'session'; owner: { inContextPanel: true } }
     /**
      * Compact controls at the left of the composer tool row; fixed overlays must portal to the
      * document body because the docked composer contains them.
@@ -753,6 +757,7 @@ const baseComposerChildren = {
 /** Child slots owned by the built-in input bar. */
 export const inputBarChildren = {
   ...baseComposerChildren,
+  'conversation.input.contextStats': { kind: 'list', scope: 'session' },
   'conversation.input.reference.icon': { kind: 'keyed', scope: 'session', inline: true },
   'conversation.input.placeholder': { kind: 'chain', scope: 'session', inline: true },
 } as const satisfies ChildrenDecl

@@ -22,15 +22,27 @@ const OUTPUT = 'packages/util/official-bundles/src/catalog.generated.ts'
  */
 export function generateOfficialBundleCatalog(root: string, names: readonly string[] = ON_DEMAND_BUNDLES): OfficialBundleCatalogEntry[] {
   if (names.length === 0 || new Set(names).size !== names.length) throw new Error('An Official catalog must contain distinct package names')
+  // Keep the catalog for lightweight installations. SleepBuddy also carries explicitly
+  // selected providers in the application, never in a user's profile or a transitive layer.
+  const preinstalled = new Set<string>()
   const manifests = new Map<string, { path: string; private: boolean; bundle: boolean; platforms?: DshBundleManifest['platforms']; runtime: string[] }>()
   for (const path of globSync(['packages/*/*/package.json', 'apps/*/package.json', 'vendor/*/package.json', 'vendor/im/*/package.json'], { cwd: root }).map(path => path.replaceAll('\\', '/')).sort()) {
     const manifest = JSON.parse(readFileSync(resolve(root, path), 'utf8')) as {
       name: string
       private?: boolean
+      sleepBuddy?: { preinstalled?: string[] }
       dependencies?: Record<string, string>
       optionalDependencies?: Record<string, string>
       peerDependencies?: Record<string, string>
       dsh?: { bundle?: { patch?: unknown; platforms?: DshBundleManifest['platforms'] } }
+    }
+    if (path === 'apps/cli/package.json') {
+      for (const name of manifest.sleepBuddy?.preinstalled ?? []) {
+        if (![...ON_DEMAND_BUNDLES, ...CONNECTOR_BUNDLES].some(entry => entry === name) || manifest.dependencies?.[name] !== 'workspace:*') {
+          throw new Error(name + ': preinstalled bundles must be direct workspace dependencies from the agent or connector catalog')
+        }
+        preinstalled.add(name)
+      }
     }
     if (manifests.has(manifest.name)) throw new Error(`duplicate workspace package ${manifest.name}`)
     const runtime = ['dependencies', 'optionalDependencies', 'peerDependencies'] as const
@@ -42,7 +54,7 @@ export function generateOfficialBundleCatalog(root: string, names: readonly stri
   const checkInstallation = (name: string): void => {
     if (visited.has(name)) return
     visited.add(name)
-    if (names.includes(name)) throw new Error(`${name}: Official catalog packages must not be installed by the DSH distribution`)
+    if (names.includes(name) && !preinstalled.has(name)) throw new Error(`${name}: Official catalog packages must not be installed by the DSH distribution`)
     for (const dependency of manifests.get(name)?.runtime ?? []) checkInstallation(dependency)
   }
   if (!manifests.has('@deepseek-ai/dsh')) throw new Error('Official catalog requires the DSH installation manifest')

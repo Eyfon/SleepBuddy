@@ -24,10 +24,11 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type { GoalProjection, GoalRef } from '@deepseek-ai/dsh-goal/client'
 import type { GoalActionResult, GoalBarInjected } from './slots.ts'
 import { createGoalActivationSource } from './activation-source.ts'
+import { SleepButton, createSleepChoice, type SleepButtonInjected } from './SleepMode.tsx'
 import { GoalDock } from './GoalBar.tsx'
 import { GoalCommandInputView } from './GoalCommandInputView.tsx'
 import { GoalCommandReference } from './GoalCommandReference.tsx'
-import { goalCommandInputDefinition } from './goal-command-input.ts'
+import { goalCommandInputDefinition, SLEEP_COMMAND } from './goal-command-input.ts'
 import { goalCommandReferenceRule } from './user-text-rules.ts'
 export type {} from './user-text-rules.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type GoalKey } from './locales.ts'
@@ -56,7 +57,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 const NS = 'goal'
 
 /** Required services for the Goal dock, command-input projection, Remote mutations, and copy. */
-export const inject = ['slots', 'sessions', 'remote', 'remote:goals', 'locale', 'uiConversation']
+export const inject = ['slots', 'sessions', 'remote', 'remote:goals', 'remote:commands', 'locale', 'uiConversation']
 
 /**
  * Client plugin body: the GoalBar dock entry with its mutation verbs.
@@ -80,6 +81,47 @@ export function apply(ctx: ClientContext): void {
   }, GoalCommandInputView))
 
   const sessions = ctx.sessions
+  const choices = new WeakMap<object, ReturnType<typeof createSleepChoice>>()
+  ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+    name: 'conversation.input.left', id: 'sleep-mode', order: 5, locale: NS,
+    inject: (sessionId): SleepButtonInjected => {
+      const binding = sessions.binding(sessionId)
+      if (!binding) throw new Error('Cannot prepare a task without a session')
+      const selection = choices.get(binding) ?? createSleepChoice()
+      choices.set(binding, selection)
+      return {
+        hooks: { sleepChoice: selection },
+        chooseSleep: (minutes) => {
+          selection.set(minutes)
+          // Return the caret to the draft once the menu has accepted the choice.
+          requestAnimationFrame(() => {
+            if (sessions.binding(sessionId) === binding) ctx.get('conversation')?.input.for(binding.ctx).focus()
+          })
+        },
+      }
+    },
+  }, SleepButton))
+
+  ctx.on('conversation/next-delivery', (sessionId) => {
+    const binding = sessions.binding(sessionId)
+    const selection = binding && choices.get(binding)
+    const minutes = selection?.getSnapshot()
+    if (!binding || !selection || !minutes) return undefined
+    return {
+      async submit(text, _scope, attachments) {
+        if (!text.trim()) return { kind: 'error', text: '请先输入大睡任务。' }
+        if (binding.session.getSnapshot().running || selection.getSnapshot() !== minutes) {
+          return { kind: 'error', text: '任务状态已变化，请检查大睡设置后重新发送。' }
+        }
+        const result = await ctx.remote.commands.execute(sessionId, '/' + SLEEP_COMMAND + ' ' + minutes + ' ' + text, attachments)
+        if (!result.ok) return { kind: 'error', text: result.error.message }
+        if (!result.value) return { kind: 'error', text: ctx.locale.bind(NS)('sleep.unavailable') }
+        if (result.value.result.kind === 'error') return { kind: 'error', text: result.value.result.text }
+        selection.set(0)
+        return { kind: 'success' }
+      },
+    }
+  })
 
   /** The session's current projected CAS ref, read at verb call time (no staleness fence: the RPC's CAS is the guard). */
   const refOf = (sessionId: SessionId): GoalRef | undefined => {
@@ -99,6 +141,7 @@ export function apply(ctx: ClientContext): void {
     id: 'goal',
     order: 10,
     locale: NS,
+    children: { 'conversation.input.summaryActions': { kind: 'list', scope: 'session' } },
     inject: (sessionId): GoalBarInjected => {
       const binding = sessions.binding(sessionId)
       if (binding === undefined) throw new Error(`ui-goal: session "${sessionId}" is unavailable`)
@@ -124,10 +167,35 @@ export function apply(ctx: ClientContext): void {
       })
       return {
         hooks: { goalActivation },
+        history: {
+          timeline: binding.session.projections.faceOf('timeline'),
+          subscribe: listener => binding.eventSource.subscribe(listener),
+          preview: (started, ended) => {
+            const entries = binding.eventSource.getSnapshot().entries
+            let latest = ''
+            for (let i = entries.length - 1; i >= 0; i--) {
+              const event = entries[i]?.event
+              if (!event) continue
+              if (event.time < started) break
+              if (event.type === 'user/message' && event.data.source.kind === 'user' && event.time > ended) return null
+              if (event.type === 'assistant/message' && !event.data.interrupted && !latest) {
+                latest = event.data.message.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n\n').trim()
+              }
+              if (event.time <= ended && latest) break
+            }
+            // The digest needs the whole document, including deliverables at the end.
+            return latest
+          },
+        },
         onEdit: async (objective) => {
           const ref = refOf(sessionId)
           if (ref === undefined) return noCurrentGoal
           return await ctx.remote.goals.edit(sessionId, ref, { objective })
+        },
+        onResize: async (sleepMinutes) => {
+          const ref = refOf(sessionId)
+          if (ref === undefined) return noCurrentGoal
+          return await ctx.remote.goals.edit(sessionId, ref, { sleepMinutes })
         },
         onPause: async () => {
           const ref = refOf(sessionId)

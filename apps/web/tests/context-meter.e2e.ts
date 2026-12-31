@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright'
 import { describe, expect, it } from 'vitest'
 import { fixtureUserPrompts, launchWebScaffold, selectedSessionFixture, watchConsole, webSnapshotMode } from './scaffold.ts'
-import { connectFreshWorkspace, newEnglishPage } from './support.ts'
+import { connectFreshWorkspaceZh, newEnglishPage } from './support.ts'
 
 const FIXTURE = fileURLToPath(new URL('../../../snapshots/web/fresh-round-trip/session.v3.jsonl', import.meta.url))
 const NO_CHAT = fileURLToPath(new URL('./fixtures/context-meter-no-chat.patch.yml', import.meta.url))
@@ -22,16 +22,18 @@ describe.skipIf(webSnapshotMode() === 'record').each([
       ...withStats ? {} : { extraOverlayPath: NO_CHAT },
     })
     try {
-      const browser = await engine.launch()
+      const browser = await engine.launch(engine === chromium && process.env.SB_CHROME ? { executablePath: process.env.SB_CHROME } : {})
       try {
         const page = await newEnglishPage(browser)
+        page.setDefaultTimeout(15_000)
+        const capture = async (label: string) => {
+          if (withStats && process.env.SB_ARTIFACTS) await page.screenshot({ path: process.env.SB_ARTIFACTS + '/ring-' + label + '.png' })
+        }
         const tripwire = watchConsole(page)
         await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
-        await connectFreshWorkspace(page, scaffold.workspaceCwd)
+        await connectFreshWorkspaceZh(page, scaffold.workspaceCwd)
         const card = page.locator('[data-composer-card]')
-        expect(await card.evaluate(element =>
-          element.parentElement!.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom,
-        )).toBe(0)
+        expect(await card.locator('[data-context-meter]').count()).toBe(0)
         const prompts = fixtureUserPrompts(await readFile(fixture, 'utf8'))
         expect(prompts).toHaveLength(1)
         const settled = scaffold.whenTurnSettled()
@@ -39,19 +41,30 @@ describe.skipIf(webSnapshotMode() === 'record').each([
         await input.fill(prompts[0]!)
         await input.press('Enter')
         await settled
-        const trigger = page.getByRole('button', { name: /% of context used$/ })
+        const trigger = page.locator('[data-context-meter]')
         await trigger.waitFor()
-        expect(await trigger.textContent()).toMatch(/^\d+%$/)
-        expect(await page.getByRole('button', { name: /tok · Cache hit/ }).count()).toBe(withStats ? 1 : 0)
-        expect(await card.evaluate((element) => {
-          const dock = element.nextElementSibling!
-          return {
-            above: getComputedStyle(dock).paddingTop,
-            below: getComputedStyle(element.parentElement!).paddingBottom,
-          }
-        })).toEqual({ above: '4px', below: '4px' })
+        expect(await trigger.textContent()).toBe('')
+        expect(await trigger.getAttribute('aria-label')).toMatch(/上下文已用 \d+%/)
+        expect(await card.locator('[data-context-meter]').count()).toBe(1)
+        expect(await page.locator('[data-composer-stat]').count()).toBe(0)
+        expect(await page.locator('[data-composer-dock]').isVisible()).toBe(false)
+        await capture('closed')
+        await trigger.hover()
+        const panel = page.getByRole('dialog', { name: '上下文已用', exact: true })
+        await panel.waitFor()
+        await expect.poll(() => panel.locator('[data-composer-stat="usage"]').count()).toBe(withStats ? 1 : 0)
+        expect(await panel.getByRole('dialog').count()).toBe(0)
+        if (withStats) {
+          expect(await panel.locator('[data-composer-stat="usage"]').textContent()).toMatch(/缓存命中.*%/u)
+          expect(await panel.locator('[data-composer-stat="activity"]').textContent()).toContain('tok/s')
+        }
+        expect(await page.getByRole('tooltip').count()).toBe(0)
         await trigger.click()
-        const panel = page.getByRole('dialog', { name: 'of context used', exact: true })
+        expect(await panel.isVisible()).toBe(true)
+        await panel.hover()
+        await page.mouse.move(20, 300)
+        await panel.waitFor({ state: 'hidden' })
+        await trigger.press('Enter')
         await panel.waitFor()
         for (const width of [390, 800, 1280]) {
           await page.setViewportSize({ width, height: 900 })
@@ -70,8 +83,16 @@ describe.skipIf(webSnapshotMode() === 'record').each([
             return rect !== null && rect.x >= 12 && rect.x + rect.width <= width - 12
               && rect.y >= 12 && rect.y + rect.height <= 888
           }).toBe(true)
+          const composer = await card.boundingBox()
+          expect(900 - composer!.y - composer!.height).toBeGreaterThanOrEqual(width <= 600 ? 14 : 20)
+          await capture(String(width))
+          if (width === 1280 && withStats && process.env.SB_ARTIFACTS) {
+            await page.screenshot({ path: process.env.SB_ARTIFACTS + '/ring-preview.png', clip: { x: 400, y: 610, width: 760, height: 290 } })
+          }
         }
-        await panel.getByText('System prompt', { exact: true }).click()
+        await page.emulateMedia({ colorScheme: 'dark' })
+        await capture('dark')
+        await panel.getByText('系统提示词', { exact: true }).click()
         expect(await panel.isVisible()).toBe(true)
         await page.keyboard.press('Escape')
         await panel.waitFor({ state: 'hidden' })
@@ -79,30 +100,35 @@ describe.skipIf(webSnapshotMode() === 'record').each([
         await panel.waitFor()
         await page.mouse.click(1260, 400)
         await panel.waitFor({ state: 'hidden' })
-        const panels = [
-          { trigger, name: 'of context used' },
-          ...withStats ? [
-            { trigger: page.locator('[data-composer-stat="activity"] button'), name: 'Session statistics' },
-            { trigger: page.locator('[data-composer-stat="usage"] button'), name: 'Token usage' },
-          ] : [],
-        ]
-        for (const details of panels) {
-          await details.trigger.click()
-          const dialog = page.getByRole('dialog', { name: details.name, exact: true })
+        await trigger.press('Enter')
+        await panel.waitFor()
+        for (const width of [1280, 800, 390]) {
+          await page.setViewportSize({ width, height: 900 })
+          await expect.poll(async () => {
+            const rect = await panel.boundingBox()
+            const anchor = await trigger.boundingBox()
+            return rect !== null && anchor !== null
+              && rect.x >= 11 && rect.x + rect.width <= width - 11
+              && rect.y >= 11 && rect.y + rect.height <= 889
+              && rect.x < anchor.x && rect.x + rect.width > anchor.x + anchor.width
+              && Math.abs(anchor.y - rect.y - rect.height - 8) <= 1
+          }).toBe(true)
+        }
+        await page.keyboard.press('Escape')
+        await panel.waitFor({ state: 'hidden' })
+        if (withStats && process.env.SB_ARTIFACTS) {
+          await page.setViewportSize({ width: 1280, height: 900 })
+          await page.emulateMedia({ colorScheme: 'light' })
+          await page.getByRole('button', { name: '账号菜单' }).click()
+          await page.getByRole('menuitem', { name: '登录', exact: true }).click()
+          const dialog = page.getByRole('dialog', { name: '登录 DeepSeek 账号' })
           await dialog.waitFor()
-          for (const width of [1280, 800, 390]) {
-            await page.setViewportSize({ width, height: 900 })
-            await expect.poll(async () => {
-              const rect = await dialog.boundingBox()
-              const anchor = await details.trigger.boundingBox()
-              return rect !== null && anchor !== null
-                && rect.x >= 11 && rect.x + rect.width <= width - 11
-                && rect.y >= 11 && rect.y + rect.height <= 889
-                && Math.abs(anchor.y - rect.y - rect.height - 8) <= 1
-            }).toBe(true)
-          }
-          await page.keyboard.press('Escape')
+          expect(page.context().pages()).toHaveLength(1)
+          await capture('login')
+          await dialog.screenshot({ path: process.env.SB_ARTIFACTS + '/ring-login-preview.png' })
+          await dialog.getByRole('button', { name: '取消' }).click()
           await dialog.waitFor({ state: 'hidden' })
+          expect(page.context().pages()).toHaveLength(1)
         }
         expect(tripwire.pageErrors).toEqual([])
         expect(tripwire.warnings).toEqual([])

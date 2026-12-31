@@ -359,6 +359,20 @@ export class InputHub implements SessionInputResolver {
     if (text === '' && attachmentIds.length === 0) {
       return session.prompt([], mode, signal).then(result => result.ok ? { kind: 'success' } : { kind: 'error' })
     }
+    const delivery = this.rootCtx.bail('conversation/next-delivery', session.sessionId)
+    if (delivery) {
+      const binding = this.sessions().binding(session.sessionId)
+      if (!binding || binding.session !== session) return Promise.resolve({ kind: 'error' })
+      const conversation = this.conversation()
+      return conversation.serializeDraftAttachments(attachmentIds).then(async ({ attachments }) => {
+        if (signal.aborted || this.sessions().binding(session.sessionId) !== binding) return { kind: 'error' as const }
+        const result = await delivery.submit(text, binding.ctx, attachments)
+        if (result.kind === 'success') {
+          for (const id of attachmentIds) conversation.releaseDraftAttachment(id)
+        }
+        return result
+      })
+    }
     return this.conversation().sendSession(session, text, attachmentIds, mode, signal, accept)
   }
 

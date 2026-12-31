@@ -9,7 +9,9 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The Web GUI goal surface shows both the durable goal state and its current process-local activation, and lets users edit, pause, resume, or clear the goal; rejected changes appear inline. It displays durable `/goal` runs as `Command input` bubbles so commands from users or the model remain visible after reload. Goal creation remains outside this package. Shipped Web presets other than `minimal` make `/goal` available to agents.
+The Web GUI goal surface shows both the durable goal state and its current process-local activation, and lets users edit, pause, resume, or clear the goal; rejected changes appear inline. It displays durable `/goal` runs as `Command input` bubbles so commands from users or the model remain visible after reload. The moon menu uses a dedicated `/sleepbuddy` command. The custom picker starts at 15 minutes and preserves an existing selection. An unsupported host leaves the draft intact. Its custom slider covers 15 minutes to 24 hours in quarter-hour steps. The time display keeps both fields visible at whole hours. Hold either step button to repeat the adjustment, and release to stop. The same controls resize an active or paused goal without resetting elapsed time. Shipped Web presets other than `minimal` make `/goal` available to agents.
+
+When sleep mode ends, the composer shows elapsed time, automatic rounds and an expandable reply excerpt if available. Completed goals, expired budgets and manual stops have distinct summaries. An expired goal can be extended or ended.
 
 ## Table of Contents
 

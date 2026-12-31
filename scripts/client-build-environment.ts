@@ -19,7 +19,7 @@ export const CLIENT_BUILD_PROFILE_SELECTOR = 'DSH_BUILD_CLIENT_PROFILE'
 /** Public client environment required by official DSH artifacts. */
 const OFFICIAL_CLIENT_BUILD_ENVIRONMENT = {
   DSH_CLIENT_BUILD_PROFILE: 'official',
-  DSH_CLIENT_TITLE: 'DeepSeek Harness',
+  DSH_CLIENT_TITLE: 'SleepBuddy',
 } as const
 
 /** Public variable carrying the source commit embedded in client artifacts. */
@@ -80,6 +80,13 @@ export function repositoryVersion(root: string): string {
   if (!isObject(manifest) || typeof manifest.version !== 'string'
     || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(manifest.version)) {
     throw new Error(`repository package.json has an invalid version ${JSON.stringify(isObject(manifest) ? manifest.version : undefined)}`)
+  }
+  // SleepBuddy has its own client release numbering. Workspace packages keep their Host compatibility version.
+  if (manifest.sleepBuddyVersion !== undefined) {
+    if (typeof manifest.sleepBuddyVersion !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(manifest.sleepBuddyVersion)) {
+      throw new Error('Invalid SleepBuddy client version')
+    }
+    return manifest.sleepBuddyVersion
   }
   return manifest.version
 }

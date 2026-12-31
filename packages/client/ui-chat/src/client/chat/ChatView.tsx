@@ -20,9 +20,8 @@ import { ChatAside } from './ChatAside.tsx'
 import { mergeTurnRailItems } from './turn-rail-items.ts'
 import { useTextInteraction } from './text-interaction.ts'
 import { useChatScroll } from './use-chat-scroll.ts'
-import {
-  fileMediaUrl, resolveWorkingDirectory, resolveWorkspacePath, sessionFileAddress,
-} from '@deepseek-ai/dsh-util-workspace-path'
+import { resolveWorkingDirectory } from '@deepseek-ai/dsh-util-workspace-path'
+import { useReplyImages } from './ReplyMarkdown.tsx'
 import type {} from '@deepseek-ai/dsh-working-directory/types'
 import css from './ChatView.module.css'
 
@@ -113,15 +112,7 @@ export function ChatView({
   const projectedCwd = useProjection('workingDirectory')
   // The directory the Session works in now: a relative image target resolves from it, as a relative link does.
   const directory = execHost?.cwd ?? resolveWorkingDirectory(projectedCwd, cwd)
-  const fileImages = useMemo(() => ({
-    fileDrag,
-    resolve: (path: string) => fileMediaUrl(document.baseURI, resolveWorkspacePath(directory, path)),
-    resourceAddress: (path: string) => sessionFileAddress(sessionId, resolveWorkspacePath(directory, path), hostId),
-    labels: {
-      open: t('image.open'), loading: t('image.loading'), failed: t('image.failed'),
-      dialog: t('image.dialog'), close: t('image.close'),
-    },
-  }), [directory, hostId, t, fileDrag, sessionId])
+  const fileImages = useReplyImages(sessionId, directory, hostId, fileDrag, t)
   const codeLabels = useMemo(() => markdownLabels(t).code, [t])
   // Every fence in the flow dispatches by language; the content is the plain
   // code block, so a language without a layer renders as code without diff rows.

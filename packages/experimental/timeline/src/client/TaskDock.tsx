@@ -24,14 +24,15 @@ export interface TaskDockInjected extends Pick<TreeTransferActions, 'removeTree'
   }
   toggleSidebar: (showingTree: boolean) => void
 }
-type TaskDockProps = PropsRuntime<'conversation.input.dock'> &
+type TaskDockProps = PropsRuntime<'conversation.input.summaryActions'> &
   PropsLocale<'timeline'> &
   PropsStore<ReturnType<typeof createViewStore>> &
-  InjectFace<TaskDockInjected>
+  InjectFace<TaskDockInjected> & { inSummary?: boolean }
 
 /** Keep the active plan visible beside the composer using the sidebar's shared view. */
 export function TaskDock({
   sessionId,
+  inSummary,
   useProjection,
   useStore,
   actions,
@@ -83,6 +84,14 @@ export function TaskDock({
       .finally(() => { setRemoving(false) })
   }, [actions, removeTree, sessionId, tree])
   if (view === undefined || tree === undefined) return null
+  if (inSummary) {
+    const title = overall && overall.status !== 'done'
+      ? tree.title + ' · ' + formatProgress(overall.progress, decimals) + '%'
+      : tree.title
+    return <button type="button" className="timeline-summary-action" data-current-tree={showingTree} title={title} onClick={() => { toggle(tree) }}>
+      {t('checklist')}<IconRightUpOutlineRegular size={14} />
+    </button>
+  }
   const progress = overall?.progress ?? 0
   const removeLabel = t(removeFailed ? 'draftRemoveFailed' : 'removeDraftTree')
   return (
@@ -135,4 +144,9 @@ export function TaskDock({
       </div>
     </section>
   )
+}
+
+/** Reuse the active tree and sidebar controls inside the sleep timer or its result card. */
+export function TaskSummaryAction(props: TaskDockProps): ReactNode {
+  return <TaskDock {...props} inSummary />
 }

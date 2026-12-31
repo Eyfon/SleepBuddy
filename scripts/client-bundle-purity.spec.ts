@@ -507,6 +507,12 @@ describe('client bundle purity gate', () => {
     }
   })
 
+  it('inlines only the stateless goal round calculator', () => {
+    expect(resolveId('@deepseek-ai/dsh-goal/rounds')).toBeNull()
+    expect(() => resolveId('@deepseek-ai/dsh-goal/rounds/internal')).toThrow(/purity/)
+    expect(() => resolveId('@deepseek-ai/dsh-goal')).toThrow(/purity/)
+  })
+
   it('admits only the pure spill notice entry, not its Host policy', () => {
     expect(resolveId('@deepseek-ai/dsh-spill-policy/notice')).toBeNull()
     expect(resolveId('@deepseek-ai/dsh-output-retention')).toBeNull()

@@ -1,0 +1,30 @@
+.file {
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  width:100%;
+  min-width:0;
+  min-height:var(--receipt-row,32px);
+  padding:4px 7px;
+  border:0;
+  border-radius:var(--dsw-radius-md);
+  color:var(--sb-ink);
+  background:transparent;
+  font:inherit;
+  cursor:pointer;
+  text-align:left;
+}
+.file > svg {flex:none}
+.name {min-width:0;margin-inline-start:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.suffix {flex:none;color:var(--dsw-alias-label-secondary);max-width:32%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.open {margin-inline-start:auto;padding-inline-start:8px;color:var(--dsw-alias-label-secondary)}
+.error {font-size:12px;padding-inline:7px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.file:focus-visible {outline:2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));outline-offset:-2px}
+@media (hover: hover) {
+  .file:hover {background:var(--dsw-alias-interactive-bg-hover)}
+  .file:hover .open {color:var(--sb-ink);transform:translate(1px,-1px)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .file {transition:background .15s ease}
+  .open {transition:transform .15s ease,color .15s ease}
+}

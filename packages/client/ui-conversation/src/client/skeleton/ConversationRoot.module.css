@@ -785,3 +785,12 @@
 .embeddedBody[data-content-phase='settling'] :where(:scope, *) .composerSeat {
   visibility: hidden;
 }
+
+.root[data-phase='hero'] {
+  background: radial-gradient(ellipse at 50% 39%, var(--sb-glow), transparent 62%), var(--sb-paper);
+}
+.composerHero { padding-bottom: clamp(16px, 5vh, 54px); gap: 11px; }
+.heroWorkspaceRow { padding-inline-start: calc(var(--dsh-composer-side-clearance) + 3px); }
+@media (max-width: 560px) {
+  .heroWorkspaceRow { padding-inline: var(--dsh-composer-side-clearance); }
+}

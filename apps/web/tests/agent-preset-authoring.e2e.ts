@@ -16,7 +16,7 @@ describe('web e2e: preset roster guidance', () => {
   let page: Page
   let tripwire: ReturnType<typeof watchConsole>
   beforeAll(async () => {
-    scaffold = await launchWebScaffold({ profile: { packages: [] } })
+    scaffold = await launchWebScaffold({ developerTools: true, profile: { packages: [] } })
     browser = await chromium.launch()
     page = await browser.newPage({ viewport: { width: 1680, height: 1000 }, locale: ZH_BROWSER_LOCALE })
     tripwire = watchConsole(page)
@@ -49,7 +49,7 @@ describe('web e2e: preset roster guidance', () => {
       const sharedGuide = page.getByRole('dialog', { name, exact: true })
       await sharedGuide.getByText(/只读运行时检查/).waitFor()
       expect(await sharedGuide.innerText()).not.toContain('增加了运行时检查')
-      if (name === '创造模式') expect(await sharedGuide.innerText()).toContain('创造模式专注于定制 DSH')
+      if (name === '创造模式') expect(await sharedGuide.innerText()).toContain('创造模式专注于定制 SleepBuddy')
       await page.keyboard.press('Escape')
       await sharedGuide.waitFor({ state: 'detached' })
     }

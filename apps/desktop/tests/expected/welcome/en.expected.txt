@@ -1,6 +1,6 @@
-DeepSeek Harness
-DeepSeek Harness
-Welcome to DeepSeek Harness
+SleepBuddy
+SleepBuddy
+Welcome to SleepBuddy
 Build potential. Explore intelligence.
 Sign in
 Add API Key

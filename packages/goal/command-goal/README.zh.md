@@ -34,6 +34,7 @@ kind: "package-reference"
 | 输入 | 结果 |
 |---|---|
 | `/goal` | 显示当前目标、持久 phase、Round 数量与上限、进程本地续行启用状态与有效的下一步命令；被阻塞的 goal 还会显示其策略代码与说明 |
+| `/sleepbuddy <minutes> <objective>` | 创建带时长预算的目标。旧版后台会拒绝该命令，避免误建普通目标。 |
 | `/goal <objective>` | 创建 goal 并启用续行，或用全新身份替换已完成 goal |
 | `/goal edit <objective>` | 编辑当前目标，不改变其 phase 或续行启用状态 |
 | `/goal pause` | 暂停 active goal 并停用续行 |

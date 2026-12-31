@@ -86,6 +86,7 @@ it.skipIf(webSnapshotMode() === 'record')('guides voice setup, records from stan
       return stream
     }
   })
+  await scaffold.ctx.settings.update('locale', { preference: 'en' })
   await page.goto(scaffold.authenticatedUrl)
   await connectFreshWorkspace(page, scaffold.workspaceCwd)
   const input = page.locator('[data-composer-input]'), mic = page.getByRole('button', { name: 'Start recording', exact: true })
@@ -241,7 +242,8 @@ it.skipIf(webSnapshotMode() === 'record')('guides voice setup, records from stan
     await page.setViewportSize({ width, height: 900 })
     await expect.poll(async () => {
       const micRect = await mic.boundingBox(), meterRect = await meter.boundingBox()
-      return micRect !== null && meterRect !== null && meterRect.y >= micRect.y + micRect.height
+      return micRect !== null && meterRect !== null && meterRect.x + meterRect.width <= micRect.x
+        && Math.abs(meterRect.y + meterRect.height / 2 - micRect.y - micRect.height / 2) <= 1
     }).toBe(true)
     await meter.click()
     await page.getByRole('dialog', { name: 'of context used', exact: true }).waitFor()

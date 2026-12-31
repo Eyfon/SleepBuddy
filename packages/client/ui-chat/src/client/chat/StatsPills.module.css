@@ -61,3 +61,31 @@ button.pill[aria-expanded='true'] {
   color: var(--dsw-alias-separator-primary);
   margin: 0 6px;
 }
+
+.metric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+
+.metric dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.metric svg { flex: none; width: 14px; height: 14px; }
+
+.metric dd {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.section .metric { margin-bottom: 6px; font-weight: 500; }
+.section .metric:has(+ dl:empty) { margin-bottom: 0; }
+.section + .section { margin-top: 4px; padding-top: 10px; border-top: 0.5px solid var(--dsw-alias-border-l2); }

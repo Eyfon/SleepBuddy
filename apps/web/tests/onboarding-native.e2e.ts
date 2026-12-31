@@ -70,13 +70,13 @@ describe.skipIf(MODE === 'record').each([false, true])('web e2e: native credenti
       await accountMenu.click()
       const menu = page.getByRole('menu')
       await menu.waitFor()
-      expect(await menu.getByRole('menuitem').count()).toBe(3)
-      for (const name of ['设置', '意见反馈', '登录']) {
+      expect(await menu.getByRole('menuitem').count()).toBe(2)
+      for (const name of ['设置', '登录']) {
         expect(await menu.getByRole('menuitem', { name, exact: true }).count()).toBe(1)
       }
       const menuBox = (await menu.boundingBox())!
       expect(Math.abs(menuBox.width - 124)).toBeLessThan(1)
-      expect(Math.abs(menuBox.height - 128)).toBeLessThan(1)
+      expect(Math.abs(menuBox.height - 88)).toBeLessThan(1)
       expect(Math.abs(triggerBox.y - (menuBox.y + menuBox.height) - 4)).toBeLessThan(1)
       for (const row of await menu.getByRole('menuitem').all()) {
         const rowBox = (await row.boundingBox())!
@@ -95,7 +95,7 @@ describe.skipIf(MODE === 'record').each([false, true])('web e2e: native credenti
       const settings = page.getByRole('dialog', { name: '设置', exact: true })
       await settings.getByRole('button', { name: '模型', exact: true }).click()
       await settings.getByLabel('API 密钥', { exact: true }).waitFor()
-      expect(await settings.getByRole('button', { name: '远程连接', exact: true }).count()).toBe(desktop ? 0 : 1)
+      expect(await settings.getByRole('button', { name: '远程连接', exact: true }).count()).toBe(0)
       expect(await page.getByRole('dialog', { name: '添加一个 API Key 开始使用' }).count()).toBe(0)
       expect(await welcome.count()).toBe(0)
       expect(credentialWrites).toEqual([])

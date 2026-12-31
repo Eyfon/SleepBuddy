@@ -1,7 +1,7 @@
 /** Sidebar account launcher and locally authoritative sign-out action. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Toast, Menu, IconEllipsisOutlineMedium, IconPaperPlaneOutlineRegular, IconSettingsOutlineRegular, IconUserOutlineRegular,
+  Button, Modal, Toast, Menu, IconEllipsisOutlineMedium, IconSettingsOutlineRegular, IconUserOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { AccountSectionInjected } from './AccountSection.tsx'
@@ -22,7 +22,7 @@ export type AccountMenuProps = PropsRuntime<'settings.launcher'> & PropsLocale<'
 export function AccountMenu({
   subscribeSessionExpired, subscribeModelSignInRequired, wide, settingsShortcut, openSettings, openOnboarding, settingsOpen,
   useAccount, useTheme, signOut, hasRunningAccountTasks, refreshAccount,
-  contactUs, showLogin, start, cancel, avatarFailed, t,
+  showLogin, start, cancel, avatarFailed, t,
 }: AccountMenuProps) {
   // The launcher outlives the panel, so a false-to-true edge is one Settings entry:
   // re-renders, section switches and tab switches inside one open must not read again.
@@ -43,6 +43,16 @@ export function AccountMenu({
     ? profile.value.name ?? profile.value.contact ?? t('signedIn') : t('signedIn')
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
+  const [confirming, setConfirming] = useState(false)
+  const dismissConfirmation = useCallback(() => { setConfirming(false) }, [])
+  useEffect(() => {
+    if (signedIn || account.loginVisible || account.onboarding) setConfirming(false)
+  }, [signedIn, account.loginVisible, account.onboarding])
+  const confirmSignIn = useCallback(() => {
+    setConfirming(false)
+    // Keep the existing browser pre-open inside the confirmation click. The login dialog reports errors.
+    void start().catch(() => undefined)
+  }, [start])
   const [busy, setBusy] = useState(false)
   const [signOutImpact, setSignOutImpact] = useState<boolean | 'unknown'>()
   const requestSignOut = useCallback(async (): Promise<void> => {
@@ -51,15 +61,12 @@ export function AccountMenu({
     catch (_error) { setSignOutImpact('unknown'); setOpen(false) }
     finally { setBusy(false) }
   }, [hasRunningAccountTasks])
-  // The plugin's start publishes `loginFailed` before it rejects, so the dialog owns the report.
-  const beginSignIn = useCallback((): void => { setOpen(false); void start().catch(() => undefined) }, [start])
   const closeMenu = useCallback((): void => { setOpen(false) }, [])
   const selectMenuItem = useCallback((id: string): void => {
     if (id === 'settings') { setOpen(false); trigger.current?.focus(); openSettings() }
-    else if (id === 'contact') { setOpen(false); contactUs() }
-    else if (id === 'signin') beginSignIn()
-    else void requestSignOut()
-  }, [beginSignIn, contactUs, openSettings, requestSignOut])
+    else if (id === 'signin') { setOpen(false); trigger.current?.focus(); setConfirming(true) }
+    else if (id === 'signout') void requestSignOut()
+  }, [openSettings, requestSignOut])
   const dismissSignInNotice = useCallback((): void => { setSignInNotice(0) }, [])
   const dismissExpiryNotice = useCallback((): void => { setExpiryNotice(false) }, [])
   const closeSignIn = useCallback((): void => { showLogin(false) }, [showLogin])
@@ -80,13 +87,21 @@ export function AccountMenu({
       </button>}
       items={[
         { id: 'settings', label: t('settings'), icon: <IconSettingsOutlineRegular size={14} />,
-          ...(settingsShortcut === undefined ? {} : { shortcut: settingsShortcut }) },
-        { id: 'contact', label: t('contactUs'), icon: <IconPaperPlaneOutlineRegular size={14} /> },
-        ...(signedIn ? [{ id: 'signout', label: t('signOut'), icon: <LogoutIcon />, disabled: busy }]
-          : [{ id: 'signin', label: t('signIn'), icon: <IconUserOutlineRegular size={14} /> }]),
+          ...(settingsShortcut === undefined ? {} : { shortcut: { keys: [], aria: settingsShortcut.aria } }) },
+        signedIn ? { id: 'signout', label: t('signOut'), icon: <LogoutIcon />, disabled: busy }
+          : { id: 'signin', label: t('signIn'), icon: <IconUserOutlineRegular size={14} /> },
       ]}
       onClose={closeMenu}
       onSelect={selectMenuItem} />
+    {confirming && !signedIn && !account.loginVisible && !account.onboarding && (
+      <Modal open title={t('confirmLoginTitle')} description={t('confirmLoginDescription')}
+        closeLabel={t('close')} onClose={dismissConfirmation} footer={
+          <>
+            <Button variant="outline" data-modal-autofocus onClick={dismissConfirmation}>{t('cancel')}</Button>
+            <Button variant="primary" onClick={confirmSignIn}>{t('confirmLoginAction')}</Button>
+          </>
+        } />
+    )}
     {account.loginVisible && !account.onboarding && <SignInDialog account={account} colorScheme={colorScheme}
       start={start} cancel={cancel} t={t}
       close={closeSignIn} useApiKey={signInWithApiKey} />}

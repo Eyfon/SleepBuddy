@@ -440,7 +440,7 @@ export function ModelSelect(
       {renderSlot('conversation.input.model.label', {
         provider, model, placement, selected,
       }, {
-        fallback: model.badge === undefined ? model.name : (
+        fallback: model.badge === undefined || (provider.id.startsWith('deepseek-') && /^\d{4}$/u.test(resolveText(model.badge.text).trim())) ? model.name : (
           <span className={css.badgedName}>
             {placement === 'trigger' ? <><Tag className={css.badge} tone={model.badge.tone}>{resolveText(model.badge.text)}</Tag>{' '}</> : null}
             <span className={css.badgedNameText}>{model.name}</span>

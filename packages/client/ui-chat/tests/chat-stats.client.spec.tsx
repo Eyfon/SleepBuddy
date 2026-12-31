@@ -83,6 +83,23 @@ describe('composer stats pills', () => {
     return { usePerformanceUsage: selector => selector('detailed'), useProjection: projections(values), t: tEn }
   }
 
+  it('renders live speed and cache hit inline without nested controls or dialogs', () => {
+    const compact = { ...props(), t, inContextPanel: true }
+    const view = render(<StatsPills {...compact} usePerformanceUsage={select => select('compact')} />)
+    expect(view.getByText('20 tok/s')).toBeTruthy()
+    expect(view.getByText('90%')).toBeTruthy()
+    expect(view.getByText('缓存命中')).toBeTruthy()
+    expect(view.queryByRole('button')).toBeNull()
+    view.rerender(<StatsPills {...compact} />)
+    expect(view.getByText('20 tok/s')).toBeTruthy()
+    expect(view.getByText('90%')).toBeTruthy()
+    expect(view.getByText('模型用时')).toBeTruthy()
+    expect(view.queryByRole('button')).toBeNull()
+    expect(view.queryByRole('dialog')).toBeNull()
+    view.rerender(<StatsPills {...props({})} inContextPanel />)
+    expect(view.container.textContent).toBe('')
+  })
+
   function tokenUsage(cacheReadTokens: number, uncachedInputTokens: number) {
     return { uncachedInputTokens, outputTokens: 1, cacheReadTokens, cacheWriteTokens: 0 }
   }

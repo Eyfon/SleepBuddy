@@ -35,6 +35,8 @@ import { TaskTabBindings } from './task-tab-bindings.ts'
 import { createEditorStore } from './editor-store.ts'
 import { TaskManagerPage, type TaskManagerInjected } from './TaskManagerPage.tsx'
 import type { TaskDetailInjected } from './TaskDetail.tsx'
+import { WorkReport, WorkReportIcon, type WorkReportInjected } from './WorkReport.tsx'
+import { zh as reportZh, en as reportEn, type ReportKey } from './work-report-locales.ts'
 import { TaskManagerIcon } from './TaskManagerIcon.tsx'
 import { sessionLinkState } from './session-link.ts'
 import { en, ja, es, fr, de, ru, pt, NS, zh, type ScheduleCatalogKey } from './locales.ts'
@@ -45,6 +47,8 @@ const PANEL_ID = 'schedules' as MainPanelId
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
+    /** Device-local review and time estimates. */
+    'sleepbuddy.report': ReportKey
     /** Active Schedule catalog copy. */
     'schedule.catalog': ScheduleCatalogKey
     /** Host task management page and task tab copy. */
@@ -54,7 +58,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 
 /** Required services for catalogs, ambient Session marks, the right Sidebar, Remote queries, linked-Session navigation, and access. */
 export const inject = [
-  'slots', 'locale', 'remote', 'remote:schedule', 'conversation', 'uiConversation', 'uiWorkspace', 'sessions',
+  'slots', 'locale', 'remote', 'remote:schedule', 'remote:session', 'conversation', 'uiConversation', 'uiWorkspace', 'sessions',
   'workspaces', 'sidebarRightTabs', 'sidebarRight', 'remoteAccess',
 ]
 
@@ -273,5 +277,30 @@ export function apply(ctx: ClientContext): void {
       locale: NS,
       inject: () => ({ hooks: { catalog: manager.hooks.catalog } }),
     }, SessionScheduleHover))
+  })
+  const reportId = 'sleepbuddy-report' as MainPanelId
+  const reportNS = 'sleepbuddy.report'
+  ctx.effect(() => ctx.locale.register(reportNS, { zh: reportZh, en: reportEn, ja: reportEn, es: reportEn, fr: reportEn, de: reportEn, ru: reportEn, pt: reportEn }), 'ui-schedule: work report')
+  ctx.remoteAccess.whenAccess('session/workReport', function* () {
+    const translate = ctx.locale.bind(reportNS)
+    yield ctx.slots.inject('main', () => ctx.slots.register({
+      name: 'main', key: reportId, locale: reportNS,
+      inject: (): WorkReportInjected => ({
+        loadReport: async (signal) => {
+          const result = await ctx.remote.session.workReport(signal)
+          if (!result.ok) throw new Error(result.error.message)
+          return result.value
+        },
+        watchReport: (listener) => {
+          const status = ctx.remote.$on('api-session/status', (_session, running) => { if (!running) listener() })
+          const reset = ctx.on('connection/reset', listener)
+          return () => { status(); reset() }
+        },
+      }),
+    }, WorkReport))
+    yield ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+      name: 'sidebar.panellist', id: reportId, order: 11, locale: reportNS,
+      label: () => translate('title'),
+    }, WorkReportIcon))
   })
 }

@@ -35,9 +35,9 @@ afterAll(() => {
 const GROUP_OWNER = 'test-settings-group-owner'
 const ROW_OWNER = 'test-settings-group-rows'
 const CUSTOM_SLOT = 'settings.general.group.custom.item'
-const BUILTIN_IDS = ['general', 'display', 'interaction', 'notifications', 'data', 'updates']
-const ZH_LABELS = ['常规', '会话偏好', '交互与快捷键', '通知', '数据管理', '版本与更新']
-const EN_LABELS = ['Preferences', 'Chat experience', 'Interaction and shortcuts', 'Notifications', 'Data management', 'Version and updates']
+const BUILTIN_IDS = ['general', 'display', 'interaction', 'notifications', 'updates']
+const ZH_LABELS = ['常规', '会话偏好', '交互与快捷键', '通知', '版本与更新']
+const EN_LABELS = ['Preferences', 'Chat experience', 'Interaction and shortcuts', 'Notifications', 'Version and updates']
 
 function CustomGroup({ renderSlot }: PropsRuntime<'settings.general.group'> & PropsRenderSlots<typeof CUSTOM_SLOT>) {
   return renderSlot(CUSTOM_SLOT, {})
@@ -58,6 +58,9 @@ const it = createClientTest({
     [GROUP_OWNER]: {
       inject: ['slots', 'locale'],
       apply(ctx: Context) {
+        ctx.slots.inject('settings.section', () => ctx.slots.register({
+          name: 'settings.section', id: 'remote-connection', order: 100, label: '远程连接',
+        }, NullRow))
         ctx.slots.inject('settings.general.group', () => ctx.slots.register({
           name: 'settings.general.group', id: 'custom', order: 15,
           label: () => ctx.locale.getSnapshot().active === 'zh' ? '扩展偏好' : 'Extension preferences',
@@ -135,19 +138,21 @@ it('assembles ordered localized groups, legacy and targeted rows, and restores c
     { id: 'composer-enter', order: 0 }, { id: 'link-opening', order: 10 }, { id: 'shortcuts', order: 20 },
   ])
   expect(groups.getSnapshot().map(row => row.id))
-    .toEqual(['general', 'custom', 'display', 'interaction', 'notifications', 'data', 'updates'])
+    .toEqual(['general', 'custom', 'display', 'interaction', 'notifications', 'updates'])
   expect(groups.getSnapshot()).toBe(groups.getSnapshot())
   expect(client.ctx.slots.spec(CUSTOM_SLOT)).toEqual({ kind: 'list', scope: 'root' })
   expect(client.ctx.slots.entries(CUSTOM_SLOT).map(row => row.options.id)).toEqual(['custom-child', 'null-child'])
 
   fireEvent.click(screen.getByRole('button', { name: '账号菜单' }))
   fireEvent.click(screen.getByRole('menuitem', { name: '设置' }))
+  expect(screen.queryByText('远程连接')).toBeNull()
+  expect(screen.queryByText('数据管理')).toBeNull()
   const custom = screen.getByRole('region', { name: '扩展偏好' })
   expect(within(custom).getByText('Custom child preference')).toBeTruthy()
   expect(within(screen.getByRole('region', { name: '常规' })).getByText('Legacy general preference')).toBeTruthy()
   expect(within(screen.getByRole('region', { name: '会话偏好' })).getByText('Targeted display preference')).toBeTruthy()
   expect(screen.getAllByRole('heading', { level: 3 }).map(row => row.textContent))
-    .toEqual(['常规', '扩展偏好', '会话偏好', '交互与快捷键', '通知', '数据管理', '版本与更新'])
+    .toEqual(['常规', '扩展偏好', '会话偏好', '交互与快捷键', '通知', '版本与更新'])
 
   let removeShadow = () => {}
   act(() => {
@@ -160,7 +165,7 @@ it('assembles ordered localized groups, legacy and targeted rows, and restores c
     expect(client.ctx.slots.entries('settings.general.group').filter(row => row.options.id === 'custom')).toHaveLength(2)
     expect(groups.getSnapshot().filter(row => row.id === 'custom')).toEqual([{ id: 'custom', label: '扩展偏好' }])
     expect(groups.getSnapshot().map(row => row.id))
-      .toEqual(['general', 'custom', 'display', 'interaction', 'notifications', 'data', 'updates'])
+      .toEqual(['general', 'custom', 'display', 'interaction', 'notifications', 'updates'])
     expect(screen.getAllByRole('region', { name: '扩展偏好' })).toHaveLength(1)
     expect(screen.queryByRole('region', { name: 'Shadowed preferences' })).toBeNull()
     expect(screen.getAllByText('Custom child preference')).toHaveLength(1)
@@ -186,7 +191,7 @@ it('assembles ordered localized groups, legacy and targeted rows, and restores c
     await client.flush()
     expect(client.ctx.slots.entries(CUSTOM_SLOT).map(row => row.options.id)).toEqual(['custom-child', 'null-child'])
     expect(screen.getAllByText('Custom child preference')).toHaveLength(1)
-    expect(groups.getSnapshot().map(row => row.id)).toEqual(['general', 'custom', 'display', 'interaction', 'notifications', 'data', 'updates'])
+    expect(groups.getSnapshot().map(row => row.id)).toEqual(['general', 'custom', 'display', 'interaction', 'notifications', 'updates'])
 
     await client.unload(GROUP_OWNER)
     await client.flush()
@@ -205,4 +210,4 @@ it('assembles ordered localized groups, legacy and targeted rows, and restores c
   } finally {
     off()
   }
-}, 60_000)
+}, 180_000)

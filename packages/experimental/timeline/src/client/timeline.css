@@ -58,7 +58,7 @@
 .dsh-timeline button,.dsh-timeline select,.dsh-timeline input,.dsh-timeline textarea{font:inherit;color:inherit}
 .dsh-timeline button{cursor:pointer}
 .dsh-timeline :is(button,select,input,textarea),.timeline-dock-action{transition:background-color 120ms ease,border-color 120ms ease,color 120ms ease}
-.timeline-dock-action svg{transition:transform 180ms ease}
+.timeline-dock-action svg,.timeline-summary-action svg{transition:transform 180ms ease}
 .timeline-task-tree,.timeline-detail-page,.timeline-viewport,.timeline-return-now{animation:timeline-enter 150ms ease-out}
 @keyframes timeline-enter{from{opacity:.65}to{opacity:1}}
 .dsh-timeline button:disabled{cursor:default;opacity:.5}
@@ -183,7 +183,8 @@
 .timeline-dock-close{display:none}
 body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-dock[data-current-tree=true] .timeline-dock-open{display:none}
 body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-dock[data-current-tree=true] .timeline-dock-close{display:block}
-body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-dock[data-current-tree=true] .timeline-dock-action svg{transform:rotate(180deg)}
+body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-dock[data-current-tree=true] .timeline-dock-action svg,
+body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-summary-action[data-current-tree=true] svg{transform:rotate(180deg)}
 .timeline-dock button:focus-visible{outline:2px solid var(--dsw-alias-link);outline-offset:2px}
  .timeline-scroll-hint{margin:0 0 14px!important;line-height:1.5}
 .timeline-column-headers,.timeline-columns{display:grid;transition:grid-template-columns 210ms cubic-bezier(.2,.8,.2,1)}
@@ -351,4 +352,12 @@ body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-dock[data-curren
   .dsh-timeline .timeline-delete:hover{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,currentColor 8%,transparent)}
   .timeline-add-level:hover{border-color:var(--dsw-alias-link);color:var(--dsw-alias-link);background:var(--dsw-alias-bg-layer-1)}
 }
-@media(prefers-reduced-motion:reduce){:is(.dsh-timeline,.timeline-dock,.timeline-tool-update),:is(.dsh-timeline,.timeline-dock,.timeline-tool-update) *,:is(.dsh-timeline,.timeline-dock,.timeline-tool-update) *::before,:is(.dsh-timeline,.timeline-dock,.timeline-tool-update) *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){:is(.dsh-timeline,.timeline-dock,.timeline-tool-update,.timeline-summary-action),:is(.dsh-timeline,.timeline-dock,.timeline-tool-update,.timeline-summary-action) *,:is(.dsh-timeline,.timeline-dock,.timeline-tool-update,.timeline-summary-action) *::before,:is(.dsh-timeline,.timeline-dock,.timeline-tool-update,.timeline-summary-action) *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Only replace the standalone strip while this composer has a working checklist action. */
+[data-composer-seat]:has(.timeline-summary-action) .timeline-dock{display:none}
+.timeline-summary-action{display:inline-flex;align-items:center;justify-content:center;gap:3px;padding:4px 8px;min-height:30px;border:0;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
+.timeline-summary-action{transition:transform 120ms ease,background-color 120ms ease,color 120ms ease}
+.timeline-summary-action:active{transform:scale(.96)}
+.timeline-summary-action:focus-visible{outline:2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));outline-offset:1px}
+@media (hover: hover) {.timeline-summary-action:hover{color:var(--sb-ink);background:var(--dsw-alias-interactive-bg-hover)}}

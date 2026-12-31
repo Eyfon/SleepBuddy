@@ -1,77 +1,73 @@
-# DeepSeek Harness
+<p align="center">
+  <img width="100%" src="docs/assets/sleepbuddy-night.svg" alt="SleepBuddy — Sleep is all you need.">
+</p>
+
+<p align="center"><strong>我负责干活，你负责睡觉。</strong></p>
+
+# SleepBuddy
 
 English | [中文](README.zh.md)
 
-DeepSeek Harness (`dsh`) is an open-source agent harness developed by [DeepSeek AI](https://deepseek.com).
+`1.0.0-beta.1`　 ·　 [Issues](https://github.com/Eyfon/SleepBuddy/issues)　 ·　 [MIT](LICENSE)
 
-It is built on an **everything-is-a-plugin** architecture and powered by [Cordis](https://github.com/cordiverse/cordis), whose design is described in [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512).
+SleepBuddy is an open-source AI assistant for work that takes more than one turn. Give it a goal, a folder and a time budget. Come back to a short list of what got done and the files you can open.
 
-Documentation: [https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
+## One night with SleepBuddy
 
-## Developer preview
+Imagine you have a folder of interview notes and a product meeting in the morning.
 
-DeepSeek Harness is in _developer preview_ and iterating rapidly. **THERE WILL BE COMPATIBILITY-BREAKING CHANGES.**
+> Read the research in this workspace. Compare the bedside lamps, draft a short product proposal, and export a PDF. Save the comparison as a spreadsheet. Flag any missing prices.
 
-Review the [safety notice](SAFETY.md) before running the project.
+<table>
+  <tr>
+    <td width="27%" align="center"><strong>23:58</strong><br>Choose a duration</td>
+    <td width="73%" align="center"><strong>07:54</strong><br>Open your files</td>
+  </tr>
+  <tr>
+    <td align="center"><img width="100%" src="docs/assets/sleepbuddy-mode.png" alt="Choose a duration"></td>
+    <td align="center"><img width="100%" src="docs/assets/sleepbuddy-recap.png" alt="Open your files"></td>
+  </tr>
+</table>
 
-## Run
+<sub>Product screenshots use sample data. The time and outputs illustrate one possible run.</sub>
 
-### Run from `npm`
+Click the moon beside the message box, choose **15 minutes to 24 hours** in 15-minute steps, then send your request. You can pause, extend or stop a run. The time is a budget. SleepBuddy can finish early, wait for permission, or stop at the **512-round limit**.
 
-Install `Node.js`, then run:
+> **Keep your computer awake and the host running.** A sleeping computer pauses the work. Long runs may incur model fees. Start with a small workspace and the least access you need.
+
+## Run from source
+
+Use Git 2.26+, Node.js `24.22.3` or later in the 24.x line, or `26.13.1` and above. The repository pins pnpm `11.28.5`. Install a C compiler and libc headers on Linux. For Computer Use, Windows builds need the .NET 10 SDK. On macOS install Swift 6 and Python 3. See the [build guide](docs/development.md) for other configurations.
 
 ```sh
-npx @deepseek-ai/dsh web
-```
-
-The command starts the Web UI at `http://127.0.0.1:3080` by default and opens it in the default browser for a local launch. An SSH launch only prints the host URL because the SSH client or editor owns the local forwarded address. Pass `--no-open` to run the server without opening a browser. See [Web UI guide](docs/user/guide/index.md).
-
-### Run from source
-
-To run from a repository checkout:
-
-```sh
-git clone https://github.com/deepseek-ai/deepseek-harness.git
-cd deepseek-harness
+git clone https://github.com/Eyfon/SleepBuddy.git
+cd SleepBuddy
 pnpm install
 pnpm run build
 pnpm dsh web
 ```
 
-`pnpm run build` prepares the repository artifacts. `pnpm dsh web` uses those built artifacts without rebuilding.
+Follow the local login link printed by the terminal. Keep that link private. Sign in to your own DeepSeek account or configure your own API key in the app. For the Electron development window, run `pnpm run dev:desktop`.
 
-## Community and support
+This source release keeps the upstream command `dsh` and package names for compatibility. See [Desktop development](apps/desktop/README.md) for setup and [the architecture guide](docs/architecture.md) for an overview.
 
-- Submit feedback or bug reports through [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
-- Add the [`dsh-plugin`](https://github.com/topics/dsh-plugin) topic to your plugin repository for discoverability.
-- Join <a href="https://discord.gg/4MrtZUhpxg">DeepSeek Harness Discord community</a>.
+## Where did the week go?
 
-## Contributing
+Open **Work stats** below Automations. Switch between today, 7 days and 30 days to see chats, messages, completed work and Sleep Mode runs. The host infers task categories and completions from session events. Time saved is an estimate, expressed in naps or nights of sleep.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+<p align="center">
+  <img width="100%" src="docs/assets/sleepbuddy-stats.png" alt="Example week with simulated activity">
+  <br><sub>Example week with simulated activity</sub>
+</p>
 
-## Development
+## Connections and local data
 
-Start with the [development guide](docs/development.md) and [architecture documentation](docs/architecture.md).
+- **Seven optional connections.** DingTalk, Feishu, Linear, Notion, Tencent Docs, Tencent Meeting and WeCom start disabled. Enable only what you need and authorize it with your own account. Windows x64 builds prepare the companion tools during the build. Other platforms may require additional downloads.
+- **Separate profiles.** By default, SleepBuddy uses `~/.sleepbuddy` and `~/.sleepbuddy/agents`. Existing `DSH_HOME` or `DSH_AGENTS_HOME` settings override those defaults. Check these variables before switching between installations. Keep profiles, browser data and credentials out of Git.
+- **Model access.** Requests can send prompts, relevant file content and tool output to the configured provider. Review the workspace and permissions before an unattended run.
 
-`pnpm run dev:web` builds, serves, and rebuilds client bundles on source edits in one terminal, and `make help` lists the matching Make targets for Web and Desktop; the guide's application commands section owns the full table.
+## Credits and license
 
-For agents, follow [AGENTS.md](AGENTS.md).
+Built on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). SleepBuddy is an independent community project. Thanks to the upstream authors and contributors.
 
-## Citation
-
-```bibtex
-@misc{deepseek-harness2026,
-  title={DeepSeek Harness: Everything is a Plugin},
-  author={DeepSeek-AI},
-  year={2026},
-  publisher={GitHub},
-  howpublished={\url{https://github.com/deepseek-ai/deepseek-harness}},
-}
-```
-
-## License
-
-[MIT](LICENSE)
-
-Third-party dependencies and their licenses are disclosed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT License](LICENSE)　·　[Third-party notices](THIRD_PARTY_NOTICES.md)

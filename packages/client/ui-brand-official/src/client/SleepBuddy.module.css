@@ -1,0 +1,25 @@
+.wordmark {
+  font: 800 22px/1 'Cascadia Code', Consolas, monospace;
+  letter-spacing: -1.25px;
+  color: var(--sb-ink);
+}
+.night {
+  display: block;
+  position: relative;
+  width: min(360px, 75vw);
+  aspect-ratio: 360 / 156;
+  pointer-events: none;
+}
+.sky { display: block; width: 100%; height: 100%; }
+.napper { position: absolute; left: 38%; top: 22%; width: 32%; }
+.napper svg { display: block; width: 100%; height: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .napper { animation: slumber 5s ease-in-out infinite; }
+}
+@keyframes slumber {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-4px) rotate(1deg); }
+}
+@media (max-height: 630px) {
+  .night { width: min(228px, 65vw); }
+}

@@ -148,3 +148,10 @@ it('publishes nothing once disposed during a switch\'s write or its read back', 
   await settled()
   expect(reading.face.hooks.connectors.getSnapshot()).toMatchObject({ status: 'loading', busy: [NOTION], failed: null, connectors: {} })
 })
+
+it('shows the switch for a built-in connector without a profile dependency', async () => {
+  const local = { ...bundle(NOTION, false, false), official: true, availability: 'installation' as const }
+  const { face } = bench(Promise.resolve({ ok: true, value: [local] }))
+  face.ensure()
+  await vi.waitFor(() => { expect(face.hooks.connectors.getSnapshot().connectors[NOTION]).toBe('installed') })
+})

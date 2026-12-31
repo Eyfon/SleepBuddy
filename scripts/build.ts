@@ -309,6 +309,11 @@ async function main(): Promise<number> {
     await stagePublishedDshDocs()
     console.log(`build: staged published docs into apps/cli/docs in ${((performance.now() - started) / 1000).toFixed(1)}s`)
   }
+  if (process.platform === 'win32' && process.arch === 'x64') {
+    const assets = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/stage-sleepbuddy-connectors.mjs'], { cwd: root, stdio: 'inherit' })
+    if (assets.error) throw assets.error
+    if (assets.status !== 0) return assets.status ?? 1
+  }
   const record = writeClientBuildRecord(root, clientEnvironment)
   console.log(
     `build: recorded ${String(record.artifacts.fileCount)} client artifact(s) with ${String(Object.keys(record.environment).length)} public value(s)`,

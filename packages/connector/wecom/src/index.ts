@@ -6,6 +6,8 @@
  * @module @deepseek-ai/dsh-wecom
  */
 
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-cli-account'
@@ -45,8 +47,10 @@ export const Config: z<Config> = z.object({
  * @throws when `wecom-cli` is not executable or `skillsDir` is not a directory.
  */
 export function apply(ctx: Context, config: Config): void {
+  const local = fileURLToPath(new URL('../offline/win32-x64/', import.meta.url))
+  const bundled = process.platform === 'win32' && process.arch === 'x64' && existsSync(local) ? local : undefined
   const executable = resolveCliExecutable(config.binDir)
-  const guides = ctx.upstreamSkills.register({ name, entry: ENTRY, set: WECOM_SKILLS, skillsDir: config.skillsDir })
+  const guides = ctx.upstreamSkills.register({ name, entry: ENTRY, set: WECOM_SKILLS, skillsDir: config.skillsDir ?? bundled })
   ctx.cliAccounts.register<WecomAccountState, WecomOperationKind, WecomPhase, WecomCommand, WecomTextKey>({
     name,
     packageName: WECOM_PACKAGE,

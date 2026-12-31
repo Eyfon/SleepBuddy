@@ -3,11 +3,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* Side pads ride the shared clearance (figma Input_Bottom drew L32/R32/B8;
-     the sides narrow with the shared width axis); the bottom gradient mask
-     is owned by the chat scroller. No top pad: the composer stack's gap owns
-     the space above; the status strip still carries its own margin. */
-  padding: 0 var(--dsh-composer-side-clearance) 4px;
+  /* Keep the composer off the window edge, even with no footer contributions. */
+  padding: 0 var(--dsh-composer-side-clearance) 20px;
+}
+
+@media (max-height: 560px), (max-width: 600px) {
+  .root { padding-bottom: 14px; }
 }
 
 .dock {
@@ -19,16 +20,8 @@
   padding-top: 4px;
 }
 
-/* The docked composer reserves one statistics row before its readings
-   arrive, so the projections landing never change the composer height. The
-   row height matches the readings: a 20px secondary line plus 1px block
-   padding (ui-chat StatsPills `.pill`, ContextMeter `.trigger`). A minimum,
-   not a fixed height, so taller readings still size the row. */
-.root:not(.hero) > .dock {
-  min-height: calc(22px + var(--dsh-content-font-delta-secondary, 0px));
-}
-
-.hero .dock:empty {
+/* Extensions can still add a footer without reserving an empty row. */
+.dock:empty {
   display: none;
 }
 
@@ -85,11 +78,15 @@
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
 }
 
-/* The composer owns these inheritance points even when a different plugin
-   supplies the content. Neither wrapper adds a flex item or a gap. */
-.attachments,
-.model {
+.attachments {
   display: contents;
+}
+
+.model {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
 }
 
 /* The card and notice consume the width caps. The controls below them and
@@ -480,3 +477,65 @@
 .activity { display: flex; align-items: center; flex: none; }
 .activity:empty { display: none; }
 .activityExpanded { flex: 1; min-width: 0; }
+
+/* SleepBuddy composer */
+.card {
+  border-radius: var(--dsw-radius-xl);
+  box-shadow: 0 0 0 1px var(--sb-stroke), 0 5px 0 var(--sb-shadow), 0 12px 28px #8c62230b;
+  transition: box-shadow .18s ease;
+}
+.card:focus-within {
+  outline: 1.5px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}
+.hero .card { padding-top: 14px; font-size: var(--dsh-content-font-size, 15px); }
+.hero .input { min-height: 64px; padding-inline-start: 20px; }
+.hero .placeholder { left: 20px; right: 16px; color: var(--sb-muted); }
+.hero .row { padding: 4px 13px 12px; }
+.primary, .primary[data-sending]:disabled { background: var(--sb-butter); color: var(--sb-pillow); }
+.primary:disabled { opacity: 1; background: var(--sb-inactive); color: var(--sb-muted); }
+@media (hover: hover) {
+  .primary:hover:not(:disabled) { background: var(--sb-butter-dark); color: var(--sb-pillow); }
+}
+.hero .primary { width: 36px; height: 36px; }
+
+.starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 23px auto 0;
+  max-width: 100%;
+}
+.starters[data-filled] { visibility: hidden; }
+.starters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  border-radius: 100px;
+  corner-shape: round;
+  border: 1px solid var(--sb-stroke);
+  background: var(--sb-layer);
+  color: var(--sb-ink);
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.starters svg { color: var(--sb-accent); }
+.starters button:focus-visible { background: var(--dsw-specific-sidebar-nav-item-active); border-color: var(--sb-focus); }
+@media (hover: hover) {
+  .starters button:hover { background: var(--dsw-specific-sidebar-nav-item-active); border-color: var(--sb-focus); }
+}
+@media (max-width: 580px) {
+  .starters { gap: 8px; margin-top: 17px; }
+  .starters button { padding: 7px 11px; gap: 5px; }
+}
+@media (max-height: 530px) { .starters { display: none; } }
+
+@media (max-width: 540px) {
+  .starters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 272px); }
+  .starters button { justify-content: center; }
+}
+@media (max-height: 530px) { .hero .starters { display: none; } }

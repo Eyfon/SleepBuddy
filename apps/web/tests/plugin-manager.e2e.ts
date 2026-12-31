@@ -9,7 +9,7 @@ import type { Browser, Locator, Page } from 'playwright'
 import { chromium } from 'playwright'
 import { FiberState } from '@deepseek-ai/cordis'
 import { readProfileManifest } from '@deepseek-ai/dsh-app-boot'
-import { HIDDEN_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
+import { CONNECTOR_BUNDLES, HIDDEN_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
 import { afterAll, beforeAll, describe, expect, it, onTestFailed, onTestFinished, vi } from 'vitest'
 import { join } from 'node:path'
 import {
@@ -30,6 +30,7 @@ const EXPORTS_EXPECTED = join(SNAPSHOT_DIR, 'exports.expected.md')
 const EXPORTS_EN_EXPECTED = join(SNAPSHOT_DIR, 'exports-en.expected.md')
 const SOURCE_EXPECTED = join(SNAPSHOT_DIR, 'source-information.expected.md')
 const FIXTURE_PLUGINS = fileURLToPath(new URL('./fixtures/plugins', import.meta.url))
+const FIXTURE_SOURCE = [join(FIXTURE_PLUGINS, 'fixture-bundle'), '{{fixtures}}/fixture-bundle'] as const
 const { version: badgeVersion } = JSON.parse(await readFile(
   new URL('../../../packages/experimental/badge-skill-bundle/package.json', import.meta.url), 'utf8',
 )) as { version: string }
@@ -263,7 +264,7 @@ describe('web e2e: plugin manager', () => {
       }))
       expect(await stacked()).toBe(true)
       await compareOrRefreshGolden(SOURCE_EXPECTED, await captureStableAria(
-        probe, '[data-plugin-versions]', scaffold.workspaceCwd, { replacements: [[FIXTURE_PLUGINS, '{{fixtures}}']] },
+        probe, '[data-plugin-versions]', scaffold.workspaceCwd, { replacements: [FIXTURE_SOURCE] },
       ), MODE)
       await probe.setViewportSize({ width: 390, height: 900 })
       await detail.getByRole('tab', { name: '版本信息', exact: true }).click()
@@ -552,6 +553,7 @@ describe('web e2e: plugin manager', () => {
           const content = element.parentElement!.parentElement!
           return element.getBoundingClientRect().top - content.getBoundingClientRect().top >= 24
         })).toBe(true)
+        await landingScaffold.ctx.settings.update('locale', { preference: 'en' })
         const englishContext = await browser.newContext({ viewport: { width: 768, height: 800 }, locale: 'en-US' })
         try {
           const english = await englishContext.newPage()
@@ -568,6 +570,7 @@ describe('web e2e: plugin manager', () => {
           expect(await english.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
         } finally {
           await englishContext.close()
+          await landingScaffold.ctx.settings.update('locale', { preference: 'zh' })
         }
         await compareOrRefreshGolden(
           join(SNAPSHOT_DIR, 'empty-landing.expected.md'),
@@ -608,6 +611,7 @@ describe('web e2e: plugin manager', () => {
       // pins those widths.
       const PINNED_PLACEMENT: Record<number, 'beside' | 'below'> = { 1680: 'beside', 1024: 'beside' }
       for (const language of ['en', 'zh'] as const) {
+        await headerScaffold.ctx.settings.update('locale', { preference: language })
         const context = await browser.newContext({
           viewport: { width: 1680, height: 1000 }, locale: language === 'en' ? 'en-US' : ZH_BROWSER_LOCALE,
           reducedMotion: 'reduce',
@@ -723,6 +727,7 @@ describe('web e2e: plugin manager', () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 480 }, locale: 'en-US', reducedMotion: 'reduce' })
     try {
       const probe = await context.newPage()
+      await compactScaffold.ctx.settings.update('locale', { preference: 'en' })
       await probe.goto(compactScaffold.authenticatedUrl, { waitUntil: 'load' })
       await probe.getByRole('button', { name: 'Plugins', exact: true }).click()
       const panel = probe.locator('[data-plugin-panel]')
@@ -1299,6 +1304,10 @@ describe('web e2e: plugin manager', () => {
     expect(await panel.locator('[data-mine-group="builtin"] [data-plugin-item="ui-cua"]').count())
       .toBe(cuaSupported ? 1 : 0)
     // Profile bundles stay in Installed; configuration pages and offered bundles have their own groups.
+    const connections = panel.locator('[data-mine-group="app-connections"]')
+    const connectionPackages = await connections.locator('[data-plugin-package]').evaluateAll(rows =>
+      rows.map(row => row.getAttribute('data-plugin-package')))
+    expect(connectionPackages).toEqual([...CONNECTOR_BUNDLES, '@deepseek-ai/dsh-client-ui-connectors'])
     expect(await panel.locator('[data-mine-group="installed"] [data-plugin-package]').count()).toBe(2)
     expect(await panel.locator('[data-mine-group="builtin"] [data-plugin-item]').count()).toBe(cuaSupported ? 5 : 4)
     expect(await panel.locator('[data-plugin-package="@deepseek-ai/dsh-experimental-inspector"]').count()).toBe(0)
@@ -1325,6 +1334,7 @@ describe('web e2e: plugin manager', () => {
     expect(await experimental.locator('[data-plugin-package="@deepseek-ai/dsh-experimental-liveshare"]').count()).toBe(0)
     expect(await experimental.locator('[data-plugin-package]').count())
       .toBe(bundles.filter(bundle => !HIDDEN_BUNDLES.has(bundle.name)
+        && bundle.name !== '@deepseek-ai/dsh-client-ui-connectors' && !CONNECTOR_BUNDLES.some(name => name === bundle.name)
         && bundle.name !== '@deepseek-ai/dsh-experimental-liveshare' && bundle.name !== '@deepseek-ai/dsh-office-frame-forwarding-bundle'
         && bundle.official && (bundle.listedByDefault !== false || bundle.enabled || bundle.installed)).length)
     expect(bundles.find(bundle => bundle.name === '@deepseek-ai/dsh-cua-bundle'))
@@ -1344,7 +1354,6 @@ describe('web e2e: plugin manager', () => {
       ['@deepseek-ai/dsh-experimental-plugin-market-bundle', 'false'],
       ['@deepseek-ai/dsh-experimental-auto-review', 'false'],
       ['@deepseek-ai/dsh-experimental-forge-bundle', 'false'],
-      ['@deepseek-ai/dsh-client-ui-connectors', 'false'],
       ['@deepseek-ai/dsh-experimental-inspector-profile', 'false'],
       ['@deepseek-ai/dsh-timeline', 'false'],
       ['@deepseek-ai/dsh-experimental-terminal-bundle', 'false'],
@@ -1384,7 +1393,7 @@ describe('web e2e: plugin manager', () => {
     await panel.getByRole('button', { name: '@fixture/bundle', exact: true }).click()
 
     const snapshot = await captureStableAria(
-      page, '[data-plugin-panel]', scaffold.workspaceCwd, { replacements: [[FIXTURE_PLUGINS, '{{fixtures}}']] },
+      page, '[data-plugin-panel]', scaffold.workspaceCwd, { replacements: [FIXTURE_SOURCE] },
     )
     await compareOrRefreshGolden(MANAGER_EXPECTED, snapshot, MODE)
     expect(tripwire.pageErrors).toEqual([])
@@ -1494,6 +1503,7 @@ describe('web e2e: plugin manager', () => {
       profile: { packages: [], bundles: ['@deepseek-ai/dsh-timeline'] },
     })
     try {
+      await timeline.ctx.settings.update('locale', { preference: 'en' })
       const probe = await newEnglishPage(browser)
       try {
         await probe.goto(timeline.authenticatedUrl)
@@ -1534,6 +1544,7 @@ describe('web e2e: plugin manager', () => {
     })
     try {
       const source = await seedSession(timeline, fixture, 'timeline-fork-source')
+      await timeline.ctx.settings.update('locale', { preference: 'en' })
       const forkPage = await newEnglishPage(browser)
       try {
         await forkPage.goto(timeline.authenticatedUrl)
@@ -1855,7 +1866,7 @@ describe('web e2e: plugin manager', () => {
     expect([...scaffold.ctx.loader.entries()].some(entry => entry.options.name.startsWith('@fixture/bundle'))).toBe(false)
     await detail.getByRole('tab', { name: '设置', exact: true }).click()
     await compareOrRefreshGolden(EXPORTS_EXPECTED, await captureStableAria(page, '[data-plugin-detail="@fixture/bundle"]', scaffold.workspaceCwd, {
-      replacements: [[FIXTURE_PLUGINS, '{{fixtures}}']],
+      replacements: [FIXTURE_SOURCE],
     }), MODE)
     try {
       await setLanguage('en')
@@ -1867,7 +1878,7 @@ describe('web e2e: plugin manager', () => {
       await readmeHeading.waitFor()
       await detail.getByRole('tab', { name: 'Settings', exact: true }).click()
       await compareOrRefreshGolden(EXPORTS_EN_EXPECTED, await captureStableAria(page, '[data-plugin-detail="@fixture/bundle"]', scaffold.workspaceCwd, {
-        replacements: [[FIXTURE_PLUGINS, '{{fixtures}}']],
+        replacements: [FIXTURE_SOURCE],
       }), MODE)
       expect(await panel.locator('[data-plugin-name]').textContent()).toBe('@fixture/bundle')
     } finally {
@@ -1920,10 +1931,12 @@ describe('web e2e: plugin manager', () => {
       await teamPage.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
       await connectFreshWorkspaceZh(teamPage, scaffold.workspaceCwd)
       await teamPage.getByRole('button', { name: /^选择模型/u }).click()
-      await teamPage.getByRole('menuitem', { name: '智能体团队协作 关闭', exact: true }).click()
+      await teamPage.getByRole('menuitem', { name: '智能体团队协作 开启', exact: true }).click()
       const mode = teamPage.getByRole('switch', { name: '开启智能体团队协作', exact: true })
       await mode.waitFor()
-      expect(await mode.getAttribute('aria-checked')).toBe('false')
+      expect(await mode.getAttribute('aria-checked')).toBe('true')
+      await mode.click()
+      await expect.poll(() => mode.getAttribute('aria-checked')).toBe('false')
       await mode.click()
       await expect.poll(() => mode.getAttribute('aria-checked')).toBe('true')
       expect(teamTripwire.pageErrors).toEqual([])
@@ -2176,7 +2189,7 @@ describe('web e2e: plugin manager', () => {
     await expect.poll(() => toggle.isEnabled(), { timeout: PLUGIN_TOGGLE_SETTLE_MS }).toBe(true)
     expect(await panel.getByText(/下次启动生效/).count()).toBe(0)
     const snapshot = await captureStableAria(
-      page, '[data-plugin-panel]', scaffold.workspaceCwd, { replacements: [[FIXTURE_PLUGINS, '{{fixtures}}']] },
+      page, '[data-plugin-panel]', scaffold.workspaceCwd, { replacements: [FIXTURE_SOURCE] },
     )
     await compareOrRefreshGolden(LIVE_EXPECTED, snapshot, MODE)
     // The pack's settings tab lists its rows as the Host runs them, each with a switch that writes the profile patch.
@@ -2446,11 +2459,13 @@ describe('web e2e: startup-applied plugin management', () => {
         return (JSON.parse(text) as { dsh: { profile: { bundles: string[] } } }).dsh.profile.bundles
       }
       expect(mounted()?.fiber?.state).toBeUndefined()
-      await toggle.click()
+      await Promise.all([
+        page.getByText('请重启 DSH 使更改生效。这个 profile 只在启动时应用更改。', { exact: true }).waitFor({ timeout: 15_000 }),
+        toggle.click(),
+      ])
       // The selection is saved and the switch turns on, but nothing mounts before the next start; a toast says so.
       await expect.poll(bundles, { timeout: PLUGIN_TOGGLE_SETTLE_MS }).toEqual([...SCAFFOLD_BUNDLES, '@fixture/bundle'])
       await expect.poll(() => toggle.getAttribute('aria-checked'), { timeout: PLUGIN_TOGGLE_SETTLE_MS }).toBe('true')
-      await page.getByText('请重启 DSH 使更改生效。这个 profile 只在启动时应用更改。', { exact: true }).waitFor({ timeout: 10_000 })
       expect(mounted()?.fiber?.state).toBeUndefined()
       // The pack's settings tab lists its rows from their declarations, with no live entry to switch.
       await panel.locator('[data-plugin-row]', { hasText: 'fixture-row' }).waitFor({ timeout: 10_000 })

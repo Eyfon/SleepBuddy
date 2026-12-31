@@ -11,6 +11,8 @@ English | [中文](README.zh.md)
 
 Timeline shows what an agent is working on and what it has finished. Its task tree and progress bar follow the current session. Timed reports give you a record of changes you can review later.
 
+During Sleep mode the timer and result card include a Checklist button for the active plan. The standalone progress strip returns when the card is dismissed.
+
 ![A task tree and timed reports for the same review](docs/preview.svg)
 
 ## Table of Contents

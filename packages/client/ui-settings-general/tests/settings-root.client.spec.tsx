@@ -578,12 +578,12 @@ it('opens the section requested by the contributed sidebar launcher', () => {
   expect(screen.queryByTestId('section-general')).toBeNull()
 })
 
-it('shows the effective settings binding on focus and exposes it to assistive technology', () => {
+it('keeps the shortcut accessible without displaying it in the settings tooltip', () => {
   mount({ shortcuts: [{ id: 'settings.open' as ShortcutCommandId, label: 'Open settings', aliases: [], keys: ['⌘', ','], aria: 'Meta+,', binding: { code: 'Comma', modifiers: ['meta'] }, modified: false, conflicts: [], issue: null }] })
   const trigger = screen.getByRole('button', { name: 'Settings' })
   expect(trigger.getAttribute('aria-keyshortcuts')).toBe('Meta+,')
   fireEvent.focus(trigger)
-  expect(screen.getByRole('tooltip').getAttribute('aria-label')).toBe('Settings ⌘ ,')
+  expect(screen.getByRole('tooltip').textContent).toBe('Settings')
 })
 
 it('passes current Settings key labels to the launcher and removes them when unbound', () => {

@@ -150,6 +150,9 @@ function AddPluginMenu({ t, disabled, openInstall, renderSlot }: {
 /** How long the list marks a package an install just enabled. */
 const HIGHLIGHT_MS = 2_400
 
+/** Shipped apps use the connector catalog order even when the optional manager is off. */
+const CONNECTION_PACKAGES: readonly string[] = [...CONNECTOR_BUNDLES, '@deepseek-ai/dsh-client-ui-connectors']
+
 /**
  * Whether any plugin row this bundle's patch declares is running.
  *
@@ -1765,8 +1768,10 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     [sections],
   )
   const mine = useMemo(() => listed.filter(pkg => !pkg.official), [listed])
-  const installedMine = useMemo(() => mine.filter(pkg => !ownedBySections.has(pkg.name)), [mine, ownedBySections])
-  const official = useMemo(() => listed.filter(pkg => pkg.official), [listed])
+  const ungrouped = useMemo(() => listed.filter(pkg =>
+    !ownedBySections.has(pkg.name) && !CONNECTION_PACKAGES.includes(pkg.name)), [listed, ownedBySections])
+  const installedMine = useMemo(() => ungrouped.filter(pkg => !pkg.official), [ungrouped])
+  const official = useMemo(() => ungrouped.filter(pkg => pkg.official), [ungrouped])
   // Official extensions stay ordered consistently between folded and expanded sidebar states.
   const ordered = useMemo(() => orderOptionalBundles(official), [official])
   const rowModules = useMemo(() => new Set(listed.flatMap(pkg => pkg.rows.map(row => row.moduleName))), [listed])
@@ -1910,6 +1915,13 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     }
   }
 
+  // A live connector section supplies app labels, custom servers and creation actions.
+  // Do not list its packages again when the Host marks a preinstalled app as official.
+  const connectionEntries = CONNECTION_PACKAGES.flatMap((name) => {
+    const pkg = listedByName.get(name)
+    return pkg && !ownedBySections.has(name) ? [packageEntry(pkg, 'package')] : []
+  })
+  const hasConnectors = sections.some(section => section.id === 'connectors')
   const mineGroups = [
     {
       id: 'installed',
@@ -1929,8 +1941,14 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
 
       })),
     },
+    {
+      id: 'app-connections',
+      label: t('connectionsTitle'),
+      entries: hasConnectors ? [] : connectionEntries,
+    },
     ...sections.map((section) => {
       const { action, initiallyVisibleCount } = section.snapshot
+      const withApps = section.id === 'connectors' && connectionEntries.length > 0
       let headerAction: MyPluginGroup['headerAction']
       if (action !== undefined) {
         headerAction = action.items === undefined
@@ -1946,22 +1964,28 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       }
       return {
         id: section.id,
-        label: section.snapshot.label,
+        label: withApps ? t('connectionsTitle') : section.snapshot.label,
         keepWhenEmpty: action !== undefined,
-        ...(initiallyVisibleCount === undefined ? {} : { initiallyVisibleCount, pinEnabled: true }),
-        ...(headerAction === undefined ? {} : { headerAction }),
-        entries: section.snapshot.entries.map((entry) => {
-          const pkg = entry.packageName === undefined ? undefined : listedByName.get(entry.packageName)
-          if (pkg !== undefined) return packageEntry(pkg, 'package', { label: entry.label, iconSrc: entry.iconSrc })
-          return {
-            id: `section:${section.id}:${entry.id}`,
-            label: entry.label,
-            ...(entry.packageName === undefined ? {} : { packageName: entry.packageName }),
-            ...(entry.enabled === undefined ? {} : { enabled: entry.enabled }),
-            iconSrc: entry.iconSrc,
-            customToggle: entry.toggle,
-          }
+        ...(initiallyVisibleCount === undefined ? {} : {
+          initiallyVisibleCount: withApps ? Math.max(initiallyVisibleCount, CONNECTION_PACKAGES.length) : initiallyVisibleCount,
+          pinEnabled: true,
         }),
+        ...(headerAction === undefined ? {} : { headerAction }),
+        entries: [
+          ...section.snapshot.entries.map((entry) => {
+            const pkg = entry.packageName === undefined ? undefined : listedByName.get(entry.packageName)
+            if (pkg !== undefined) return packageEntry(pkg, 'package', { label: entry.label, iconSrc: entry.iconSrc })
+            return {
+              id: `section:${section.id}:${entry.id}`,
+              label: entry.label,
+              ...(entry.packageName === undefined ? {} : { packageName: entry.packageName }),
+              ...(entry.enabled === undefined ? {} : { enabled: entry.enabled }),
+              iconSrc: entry.iconSrc,
+              customToggle: entry.toggle,
+            }
+          }),
+          ...(withApps ? connectionEntries : []),
+        ],
       }
     }),
     {
@@ -1973,8 +1997,10 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   ]
 
   let mineSelected: string | undefined
-  if (openPkg !== undefined) mineSelected = `${openPkg.official ? 'experimental' : 'package'}:${openPkg.name}`
-  else if (openItem !== undefined) mineSelected = `item:${openItem.id}`
+  if (openPkg !== undefined) {
+    const experimental = ordered.some(pkg => pkg.name === openPkg.name)
+    mineSelected = `${experimental ? 'experimental' : 'package'}:${openPkg.name}`
+  } else if (openItem !== undefined) mineSelected = `item:${openItem.id}`
   else if (openSection !== undefined) mineSelected = `section:${openSection.sectionId}:${openSection.entryId}`
 
   const selectMine = useCallback((id: string, section: 'overview' | 'settings' = 'settings'): void => {
@@ -2005,6 +2031,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const hasAnyEntries = installedMine.length > 0
     || ledger.items.length > 0
     || ordered.length > 0
+    || connectionEntries.length > 0
     || sections.some(section => section.snapshot.entries.length > 0 || section.snapshot.action !== undefined)
   const sync = props.useClientSync(snapshot => snapshot)
   const showEmptyNotice = loaded && !hasAnyEntries && state.status !== 'error' && sync.failures.length === 0

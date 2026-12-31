@@ -1,0 +1,111 @@
+/* Shared SleepBuddy palette. Keep error, permission and diff colours semantic. */
+body {
+  /* Fixed brand ink and the illustrated light/dark surfaces. */
+  --sb-butter: #ffda63;
+  --sb-pillow: #292427;
+  --sb-butter-dark: #f3bc39;
+  --sb-butter-pressed: #ffcf38;
+  --sb-butter-edge: #efc34f;
+  --sb-butter-hover: #ffe389;
+  --sb-recap-label: #39270c;
+  --sb-chart-end: #e78d09;
+  --sb-chart-selected: #e68a00;
+  --sb-recap-dawn: light-dark(#ffdc71, #ca9231);
+  --sb-recap-hill: light-dark(#fce6a0, #805c2d);
+  --sb-recap-edge: light-dark(#f5c95e, #684623);
+  --sb-recap-cloud: light-dark(#fffef4, #e9c78c);
+  --sb-recap-wash: light-dark(#fff4cc, #44361e);
+  --sb-recap-trim: light-dark(#f2d795, #705c37);
+  --sb-recap-warm: light-dark(#8b5212, #ffdb83);
+  --sb-stopped-wash: light-dark(#f5f0e7, #363238);
+  --sb-stopped-dawn: light-dark(#efe1c4, #766443);
+  --sb-stopped-hill: light-dark(#f1e6d3, #5b4d3b);
+  --sb-stopped-edge: light-dark(#e2d3b9, #524638);
+  --sb-report-paper: light-dark(#fffdf8, #211e20);
+  --sb-report-panel: light-dark(#fffefa, #2b2729);
+  --sb-report-ink: light-dark(#292427, #faf2dd);
+  --sb-report-mid: light-dark(#645c52, #d9cdbd);
+  --sb-report-soft: light-dark(#756c60, #cdbfae);
+  --sb-report-rule: light-dark(#eae2d3, #463f3b);
+  --sb-report-warm: light-dark(#faf5ea, #3b332e);
+  --sb-report-active: light-dark(#fff4cf, #504124);
+  --sb-report-gold: light-dark(#905409, #ffda79);
+  --sb-report-sky: light-dark(#fff3c8, #443621);
+  --sb-report-cloud: light-dark(#fffdf0, #ae894a);
+  --sb-report-z: light-dark(#50310f, #fff4ce);
+  --sb-report-far: light-dark(#fee79e, #987035);
+  --sb-report-hill: light-dark(#fbd072, #77562a);
+  --sb-report-front: light-dark(#efaf41, #69461f);
+  --sb-report-wood: light-dark(#c78428, #49301c);
+  --sb-report-bar: light-dark(#51413a, #b4a398);
+  --sb-report-quiet: light-dark(#f5f1e9, #373234);
+  --sb-report-muted: light-dark(#a9977b, #978b79);
+  --sb-paper: #fffdf7;
+  --sb-ink: #292427;
+  --sb-muted: #786e64;
+  --sb-focus: #e2ad38;
+  --sb-shadow: #f2e9d5;
+  --sb-stroke: #dfd5c4;
+  --sb-marker: #ffda63;
+  --sb-cloud: #ddcba4;
+  --sb-glow: #fff4d380;
+  --sb-inactive: #ffedaf;
+  --sb-layer: #fffefa;
+  --sb-well: #faf5e9;
+  --sb-side: #faf6eb;
+  --sb-active: #ffedb1;
+  --sb-accent: #885414;
+  --sb-hairline: #462f181c;
+  --sb-hover: #9f702311;
+}
+body[data-ds-dark-theme] {
+  --sb-paper: #211e22;
+  --sb-ink: #fff4d3;
+  --sb-muted: #c5b8a5;
+  --sb-focus: #ffda63;
+  --sb-shadow: #171519;
+  --sb-stroke: #564c46;
+  --sb-marker: #8c5e20;
+  --sb-cloud: #6b5a44;
+  --sb-glow: #61452038;
+  --sb-inactive: #514634;
+  --sb-layer: #302b2e;
+  --sb-well: #373034;
+  --sb-side: #282428;
+  --sb-active: #584526;
+  --sb-accent: #ffda63;
+  --sb-hairline: #ffe6b620;
+  --sb-hover: #ffda6314;
+}
+body, body[data-ds-dark-theme] {
+  --dsw-alias-bg-base: var(--sb-paper);
+  --dsw-alias-bg-layer-1: var(--sb-layer);
+  --dsw-alias-bg-layer-2: var(--sb-layer);
+  --dsw-alias-bg-layer-3: var(--sb-layer);
+  --dsw-alias-bg-module-platform: var(--sb-well);
+  --dsw-alias-label-primary: var(--sb-ink);
+  --dsw-alias-label-secondary: var(--sb-muted);
+  --dsw-alias-label-tertiary: var(--sb-muted);
+  --dsw-alias-label-primary-bluish: var(--sb-accent);
+  --dsw-alias-link: var(--sb-accent);
+  --dsw-alias-border-l2: var(--sb-hairline);
+  --dsw-alias-border-l3: var(--sb-stroke);
+  --dsw-alias-interactive-bg-hover: var(--sb-hover);
+  --dsw-alias-button-elevated-fill: var(--sb-layer);
+  --dsw-alias-button-ghost-active-fill: var(--sb-active);
+  --dsw-alias-state-business-primary: var(--sb-accent);
+  --dsw-alias-state-business-tertiary: var(--sb-active);
+  --dsw-alias-markdown-code-block: var(--sb-well);
+  --dsw-alias-markdown-code-block-banner: var(--sb-well);
+  --dsw-alias-markdown-inline-code: var(--sb-well);
+  --dsw-specific-sidebar-fill: var(--sb-side);
+  --dsw-specific-sidebar-nav-item-active: var(--sb-active);
+  --dsw-specific-sidebar-nav-item-active-accent: var(--sb-active);
+  --dsw-specific-input-major: var(--sb-layer);
+  --dsw-specific-selector: var(--sb-well);
+  --dsw-alias-brand-primary-new-colorprimary-new-color: var(--sb-accent);
+  --dsw-alias-brand-text: var(--sb-ink);
+}
+::selection { background: #ffda6380; }
+
+body[data-ds-dark-theme] { --sb-pillow-edge: #ffda63; }

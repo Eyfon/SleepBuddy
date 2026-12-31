@@ -24,10 +24,12 @@ export interface GoalRef {
   readonly revision: number
 }
 
-/** Input whose omitted round cap is resolved by the service configuration. */
+/** All timed goals share one round ceiling. An explicit limit can tighten it. */
 export interface CreateGoalRequest {
   readonly objective: string
   readonly maxGoalRounds?: number
+  /** Total SleepBuddy budget of 15–1440 whole minutes, including time already spent. */
+  readonly sleepMinutes?: number
 }
 
 /** Wire-safe acknowledgement of one created goal. */
@@ -39,6 +41,8 @@ export interface CreateGoalResult {
 export interface EditGoalRequest {
   readonly objective?: string
   readonly maxGoalRounds?: number
+  /** Total SleepBuddy budget of 15–1440 whole minutes, including time already spent. */
+  readonly sleepMinutes?: number
 }
 
 /** Durable continuation phase. Activation is process-local and separate. */
@@ -58,6 +62,13 @@ export interface GoalBlockReason {
 
 /** Full durable state written by every non-clear goal mutation. */
 export interface GoalSnapshot extends GoalRef {
+  /** Remaining budget at updatedAt. Only active revisions spend time. */
+  readonly sleep?: {
+    readonly minutes: number
+    readonly remainingMs: number
+    /** A manually lowered cap cannot grow automatically on a resize. */
+    readonly fixedRounds?: true
+  }
   /** Human-requested completion objective. */
   readonly objective: string
   /** Durable lifecycle phase. */

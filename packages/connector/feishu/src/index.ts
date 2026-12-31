@@ -7,6 +7,7 @@
  * @module @deepseek-ai/dsh-feishu
  */
 
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
@@ -50,7 +51,9 @@ export const Config: z<Config> = z.object({
  * @throws when `binDir` holds no executable `lark-cli`, or the packaged entry skill has no name or description.
  */
 export function apply(ctx: Context, config: Config): void {
-  const cli = new LarkCli(config.binDir, ctx.subprocess, ctx.logger)
+  const local = fileURLToPath(new URL('../offline/win32-x64/', import.meta.url))
+  const bundled = process.platform === 'win32' && process.arch === 'x64' && existsSync(local) ? local : undefined
+  const cli = new LarkCli(config.binDir ?? bundled, ctx.subprocess, ctx.logger)
   let skill: FeishuSkillProvider
   ctx.skills.registerProvider((control) => {
     skill = new FeishuSkillProvider(ENTRY, () => cli.installed(), control.invalidate)

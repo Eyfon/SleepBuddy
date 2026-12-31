@@ -237,6 +237,7 @@ describe('web e2e: agent-preset selection', () => {
     fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'dsh-web-e2e-refusing-')))
     await seedRefusingPreset(fixtureRoot)
     scaffold = await launchWebScaffold({
+      developerTools: true,
       agentPresets: { default: 'standard', definitions: [{ id: REFUSING_ID, name: 'Refusing mode', description: 'Refuses to start.', plugins: [{ name: pathToFileURL(join(fixtureRoot, REFUSING_ID, 'refuses.mjs')).href }] }] },
     })
     // A resumed session runs what it was created with; seeding one that
@@ -248,6 +249,7 @@ describe('web e2e: agent-preset selection', () => {
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
     tripwire = watchConsole(page)
+    await scaffold.ctx.settings.update('locale', { preference: 'en' })
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
   }, 120_000)
@@ -461,6 +463,7 @@ it('shows the composer preset notice in each Session that can still choose, unti
     const page = await newEnglishPage(browser, undefined, { composerPresetNotice: 'pending' })
     const tripwire = watchConsole(page)
     onTestFailed(() => saveFailureShot(page, 'web-e2e-agent-preset-composer-notice'))
+    await scaffold.ctx.settings.update('locale', { preference: 'en' })
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.getByRole('treeitem', { name: /^Ungrouped/ }).click({ timeout: 30_000 })
     // Seeded rows carry no title until their Session opens, so the two rows are told apart by position and message.
@@ -528,6 +531,7 @@ it('offers a started Session that records no preset its choice in the composer u
     const page = await newEnglishPage(browser, undefined, { composerPresetNotice: 'pending' })
     const tripwire = watchConsole(page)
     onTestFailed(() => saveFailureShot(page, 'web-e2e-agent-preset-composer'))
+    await scaffold.ctx.settings.update('locale', { preference: 'en' })
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.getByRole('treeitem', { name: /^Ungrouped/ }).click({ timeout: 30_000 })
     await page.locator('[role="treeitem"]').last().click()
@@ -612,6 +616,7 @@ it.skipIf(MODE === 'record')('keeps the composer chip and its notice out while a
     const page = await newEnglishPage(browser, undefined, { composerPresetNotice: 'pending' })
     const tripwire = watchConsole(page)
     onTestFailed(() => saveFailureShot(page, 'web-e2e-agent-preset-first-prompt'))
+    await scaffold.ctx.settings.update('locale', { preference: 'en' })
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await connectFreshWorkspace(page, scaffold.workspaceCwd, 'agent-preset-first-prompt')
     const composer = page.locator('[data-composer-input][contenteditable="true"]').last()
@@ -667,6 +672,7 @@ it.each([false, true])('starts Creator from Plugins with Coding Tools=%s without
     const page = await newEnglishPage(browser)
     const tripwire = watchConsole(page)
     onTestFailed(() => saveFailureShot(page, 'web-e2e-plugin-creator'))
+    await scaffold.ctx.settings.update('locale', { preference: 'en' })
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await connectFreshWorkspace(page, scaffold.workspaceCwd)
     const standard = scaffold.ctx.agents.list()[0]

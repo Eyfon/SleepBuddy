@@ -18,7 +18,7 @@ const USAGE = 'Usage: /goal [<objective>|clear|edit <objective>|pause|resume]'
 
 type GoalCommand =
   | { readonly kind: 'show' }
-  | { readonly kind: 'create'; readonly objective: string }
+  | { readonly kind: 'create'; readonly objective: string; readonly sleepMinutes?: number }
   | { readonly kind: 'edit'; readonly objective: string }
   | { readonly kind: 'invalid-edit' }
   | { readonly kind: 'pause' }
@@ -36,6 +36,8 @@ function assertNever(value: never, label: string): never {
 function parseGoalCommand(rawInput: string): GoalCommand {
   const input = rawInput.trim()
   if (input.length === 0) return { kind: 'show' }
+  const timed = /^--sleep=(\d+)\s+([\s\S]+)$/u.exec(input)
+  if (timed) return { kind: 'create', sleepMinutes: Number(timed[1]), objective: (timed[2] ?? '').trim() }
   const control = input.toLowerCase()
   if (control === 'clear') return { kind: 'clear' }
   if (control === 'pause') return { kind: 'pause' }
@@ -124,8 +126,7 @@ function submitObjectiveAttachments(invocation: CommandInvocation): void {
 }
 
 /** Execute one parsed human command through the domain that owns persistence. */
-function executeGoalCommand(ctx: Context, invocation: CommandInvocation): CommandResult {
-  const command = parseGoalCommand(invocation.rawInput)
+function executeGoalCommand(ctx: Context, invocation: CommandInvocation, command: GoalCommand): CommandResult {
   if (invocation.attachments.length > 0 && command.kind !== 'create' && command.kind !== 'edit') {
     return {
       kind: 'error',
@@ -148,8 +149,15 @@ function executeGoalCommand(ctx: Context, invocation: CommandInvocation): Comman
             text: `A goal is already ${phaseLabel(current.phase)}. Use /goal edit <objective> to change it or /goal clear before replacing it.`,
           }
         }
-        const created = ctx.goals.create(invocation.agent, { objective: command.objective })
+        if (command.sleepMinutes !== undefined && invocation.agent.status !== 'idle') {
+          return { kind: 'error', text: '请等当前任务结束后再开启大睡模式。' }
+        }
+        const created = ctx.goals.create(invocation.agent, {
+          objective: command.objective,
+          ...command.sleepMinutes === undefined ? {} : { sleepMinutes: command.sleepMinutes },
+        })
         submitObjectiveAttachments(invocation)
+        if (created.sleep) return { kind: 'success', text: '大睡模式已开启 · ' + created.sleep.minutes + ' 分钟' }
         return renderGoal('Goal created', created)
       }
       case 'edit': {
@@ -188,13 +196,27 @@ function executeGoalCommand(ctx: Context, invocation: CommandInvocation): Comman
   }
 }
 
-/** Register the Codex-shaped `/goal` command for every composed command adapter. */
+/** Register ordinary goal controls and the dedicated SleepBuddy timed command. */
 export function apply(ctx: Context): void {
   ctx.commands.register({
     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-goal'),
     name: 'goal',
     description: 'Set or view the goal for a long-running task',
     input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
-    handler: invocation => executeGoalCommand(ctx, invocation),
+    handler: invocation => executeGoalCommand(ctx, invocation, parseGoalCommand(invocation.rawInput)),
+  })
+  // An older Host must reject an unknown timed request before creating an untimed goal.
+  ctx.commands.register({
+    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-goal/sleepbuddy'),
+    name: 'sleepbuddy',
+    description: 'Start a timed SleepBuddy task',
+    input: { hint: '<minutes> <objective>', attachments: true },
+    handler: (invocation) => {
+      const match = /^(\d+)\s+([\s\S]+)$/u.exec(invocation.rawInput.trim())
+      if (!match) return { kind: 'error', text: 'Usage: /sleepbuddy <minutes> <objective>' }
+      return executeGoalCommand(ctx, invocation, {
+        kind: 'create', sleepMinutes: Number(match[1]), objective: (match[2] ?? '').trim(),
+      })
+    },
   })
 }

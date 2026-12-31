@@ -226,7 +226,9 @@ export function apply(ctx: ClientContext): void {
           if (version !== rowsVersion || revision !== rowsRevision) {
             rowsVersion = version
             rowsRevision = revision
+            // SleepBuddy keeps Host authentication available without exposing remote pairing in Settings.
             rows = ctx.slots.entries('settings.section')
+              .filter(entry => entry.options.id !== 'remote-connection')
               .map(e => ({
                 /* v8 ignore next -- list-slot registration requires id (SlotCore rejects an entry without one) */
                 id: e.options.id ?? '',
@@ -353,6 +355,7 @@ export function apply(ctx: ClientContext): void {
             version = nextVersion
             revision = nextRevision
             groups = slots.entriesOfSlot('settings.general.group')
+              .filter(entry => entry.options.id !== 'data')
               .toSorted(compareGroupOrder)
               .map(entry => ({
                 /* v8 ignore next -- list registrations require an id */

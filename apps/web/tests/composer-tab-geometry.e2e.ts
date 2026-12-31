@@ -259,6 +259,7 @@ describe('web e2e: input card position across view tabs', () => {
     browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] })
     page = await newEnglishPage(browser, WIDE_VIEWPORT.height)
     tripwire = watchConsole(page)
+    await scaffold.ctx.settings.update('locale', { preference: 'en' })
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
     await openSeededSession(page)
@@ -471,22 +472,13 @@ describe('web e2e: input card position across view tabs', () => {
     expect(tripwire.pageErrors).toEqual([])
   }, 60_000)
 
-  it('keeps the statistics row height whether or not its readings are present', async () => {
+  it('reserves no extra row for context and statistics', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-composer-seat-stats-row'))
     await setMeasuredViewport(page, WIDE_VIEWPORT, false)
-    const dock = page.locator('[data-conversation-scroll] > [data-composer-seat] [data-composer-dock]')
-    // Vacuity guard: the seeded usage must produce at least one reading.
-    await expect.poll(() => dock.locator('[data-composer-stat], button[aria-haspopup="dialog"]').count(), { timeout: 10_000 })
-      .toBeGreaterThan(0)
-    const height = (): Promise<number> => dock.evaluate(element => element.getBoundingClientRect().height)
-    const withReadings = await height()
-    const withoutReadings = await withPageStyle(
-      page,
-      'composer-seat-stats-row-probe',
-      '[data-composer-dock] > * { display: none !important; }',
-      height,
-    )
-    expect(Math.abs(withReadings - withoutReadings)).toBeLessThanOrEqual(0.5)
+    const seat = page.locator('[data-conversation-scroll] > [data-composer-seat]')
+    await seat.locator('[data-context-meter]').waitFor()
+    expect(await seat.locator('[data-composer-dock]').isVisible()).toBe(false)
+    expect(await seat.locator('[data-composer-stat]').count()).toBe(0)
     expect(tripwire.pageErrors).toEqual([])
   }, 60_000)
 

@@ -800,6 +800,51 @@ describe('PluginManagerPage', () => {
     }
   })
 
+  it('separates preinstalled app connections and preserves their selected state through search', () => {
+    const names = ['feishu', 'wecom', 'dingtalk', 'tencent-meeting', 'notion', 'tencent-docs', 'linear', 'client-ui-connectors']
+    const apps = names.map(name => pkg({
+      name: '@deepseek-ai/dsh-' + name, official: true, enabled: name === 'notion', meta: { title: name },
+    }))
+    renderTab({ packages: [...apps, pkg({ name: 'dsh-exp', official: true, meta: { title: 'Feature' } })] })
+    const connections = document.querySelector<HTMLElement>('[data-mine-group="app-connections"]')!
+    const experiment = document.querySelector<HTMLElement>('[data-mine-group="experimental"]')!
+    expect(within(connections).getByRole('heading', { name: en.connectionsTitle })).toBeTruthy()
+    expect(connections.querySelectorAll('[data-plugin-package]')).toHaveLength(8)
+    expect(experiment.querySelectorAll('[data-plugin-package]')).toHaveLength(1)
+    expect(within(experiment).getByRole('button', { name: 'Feature' })).toBeTruthy()
+    fireEvent.click(within(connections).getByRole('button', { name: 'notion' }))
+    expect(within(connections).getByRole('button', { name: 'notion' }).getAttribute('aria-current')).toBe('page')
+    const search = screen.getByRole('searchbox', { name: en.mineSearchNames })
+    fireEvent.change(search, { target: { value: 'dingtalk' } })
+    expect(connections.querySelectorAll('[data-plugin-package]')).toHaveLength(1)
+    expect(within(connections).getByRole('button', { name: 'dingtalk' })).toBeTruthy()
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect(within(connections).getByRole('button', { name: 'notion' }).getAttribute('aria-current')).toBe('page')
+  })
+
+  it('shows a shipped app once when the connector manager also provides its section', () => {
+    const name = '@deepseek-ai/dsh-feishu'
+    const manager = pkg({ name: '@deepseek-ai/dsh-client-ui-connectors', official: true, meta: { title: 'Manager' } })
+    const section: ContributedSection = {
+      id: 'connectors',
+      snapshot: {
+        label: 'Connectors', ownedPackages: [name], initiallyVisibleCount: 6,
+        entries: [
+          { id: 'official:feishu', label: 'Feishu', packageName: name },
+          { id: 'server:docs', label: 'Docs server' },
+        ],
+      },
+    }
+    renderTab({ packages: [pkg({ name, official: true }), manager] }, {}, {}, {}, [], [section])
+    expect(document.querySelectorAll('[data-mine-group]')).toHaveLength(1)
+    expect(document.querySelectorAll('[data-plugin-package="@deepseek-ai/dsh-feishu"]')).toHaveLength(1)
+    const apps = document.querySelector<HTMLElement>('[data-mine-group="connectors"]')!
+    fireEvent.click(within(apps).getByRole('button', { name: 'Feishu' }))
+    expect(within(apps).getByRole('button', { name: 'Feishu' }).getAttribute('aria-current')).toBe('page')
+    expect(within(apps).getByRole('button', { name: 'Manager' })).toBeTruthy()
+    expect(within(apps).getByRole('button', { name: 'Docs server' })).toBeTruthy()
+  })
+
   describe('installed connector hero previews', () => {
     it.each([
       ['@deepseek-ai/dsh-feishu', 'Feishu'],
@@ -809,7 +854,7 @@ describe('PluginManagerPage', () => {
       ['@deepseek-ai/dsh-notion', 'Notion'],
       ['@deepseek-ai/dsh-tencent-docs', 'Tencent Docs'],
       ['@deepseek-ai/dsh-linear', 'Linear'],
-    ] as const)('shows %s above settings without reclassifying its installed identity', (name, title) => {
+    ] as const)('groups %s with connected apps while preserving its settings and installed identity', (name, title) => {
       vi.stubGlobal('__DSH_OFFICIAL_PREVIEWS__', { [name]: { default: true, zh: true } })
       try {
         const icon = 'data:image/svg+xml;base64,PHN2Zy8+'
@@ -834,7 +879,7 @@ describe('PluginManagerPage', () => {
         expect(skeleton.closest('[aria-hidden="true"]')).not.toBeNull()
         expect(header.querySelector('img[alt=""]')?.getAttribute('src')).toBe(icon)
         const sidebarRow = document.querySelector(`[data-mine-group] [data-plugin-package="${name}"]`) as HTMLElement
-        expect(sidebarRow.closest('[data-mine-group]')?.getAttribute('data-mine-group')).toBe('installed')
+        expect(sidebarRow.closest('[data-mine-group]')?.getAttribute('data-mine-group')).toBe('app-connections')
         expect(sidebarRow.querySelector('img')?.getAttribute('src')).toBe(icon)
         const toggle = within(header).getByRole('switch', { name: en.enableToggle.replace('{name}', title) })
         expect(toggle.getAttribute('aria-checked')).toBe('true')

@@ -7,14 +7,17 @@
  */
 
 import { parseGfm } from './parse.ts'
+import { readProse, type ProseFile } from './prose.ts'
 
 /** Amount of parsed Markdown content returned by the extractor. */
-export type MarkdownPlainTextMode = 'all' | 'first-line' | 'first-paragraph'
+export type MarkdownPlainTextMode = 'all' | 'first-line' | 'first-paragraph' | 'prose'
 
 /** Options for {@link extractMarkdownPlainText}. */
 export interface MarkdownPlainTextOptions {
   /** Projection boundary; defaults to the complete document. */
   mode?: MarkdownPlainTextMode
+  /** In prose mode, collect attachment destinations separately from readable paragraphs. */
+  onLocalFile?: (file: ProseFile) => void
 }
 
 interface MarkdownNode {
@@ -108,7 +111,9 @@ export function extractMarkdownPlainText(
   options: MarkdownPlainTextOptions = {},
 ): string {
   const { mode = 'all' } = options
-  const root = parseGfm(markdown) as MarkdownNode
+  const parsed = parseGfm(markdown)
+  if (mode === 'prose') return readProse(parsed, options.onLocalFile)
+  const root = parsed as MarkdownNode
   const all = fullText(root)
   switch (mode) {
     case 'all':
